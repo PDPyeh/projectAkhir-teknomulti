@@ -1,0 +1,54 @@
+{
+  "hero": {
+    "id": "hossei",
+    "hp": 120, "bara": 40, "power": 22,
+    "grow": { "hp": 18, "bara": 6, "power": 4 },
+    "crit": 0.12,
+    "items": { "kopi": 1 }
+  },
+  "damage": { "weak": 1.5, "resist": 0.5, "crit": 1.5, "red": 0.5, "guard": 0.5, "finisher": 1.8, "spread": 0.06 },
+  "guardBara": 4,
+  "flee": { "normal": 0.7, "boss": 0.5 },
+  "elements": {
+    "tebas": { "name": "Tebas", "color": "ECE6D6" },
+    "api": { "name": "Api", "color": "FF8A3C" },
+    "setrum": { "name": "Setrum", "color": "FFD84A" },
+    "hujan": { "name": "Hujan", "color": "6FC3E8" }
+  },
+  "skills": {
+    "api": { "name": "Percik", "element": "api", "cost": 6, "power": 1.2, "about": "Lempar bara pedang ke lawan." },
+    "setrum": { "name": "Sengat", "element": "setrum", "cost": 6, "power": 1.2, "about": "Panggil petir dari kabel kota." },
+    "hujan": { "name": "Guyur", "element": "hujan", "cost": 6, "power": 1.2, "about": "Jatuhkan hujan lebat ke lawan." },
+    "hangat": { "name": "Hangat", "cost": 8, "heal": 0.45, "about": "Pulihkan 45% HP dengan nyala kecil." }
+  },
+  "items": {
+    "kopi": { "name": "Kopi Hitam", "hp": 60, "about": "Pulihkan 60 HP." },
+    "baterai": { "name": "Baterai", "bara": 20, "about": "Isi 20 Bara." },
+    "petasan": { "name": "Petasan", "damage": 30, "about": "30 kerusakan dan pasti menjatuhkan, walau lampunya merah." }
+  },
+  "moves": { "biasa": 1, "kuat": 1.9, "tilang": 1.2 },
+  "foes": {
+    "kedip": {
+      "hp": 130, "power": 15, "exp": 100, "weak": "api", "resist": "setrum",
+      "pattern": ["biasa", "biasa", "kuat"],
+      "clips": { "biasa": "Attack", "kuat": "Attack" },
+      "signs": { "kuat": { "clip": "Ready", "text": "Lampunya berkedip cepat. Sebentar lagi menukik!" } }
+    },
+    "tiang": {
+      "hp": 190, "power": 22, "exp": 220, "weak": "setrum", "resist": "tebas",
+      "pattern": ["biasa", "kuat"],
+      "clips": { "biasa": "Attack", "kuat": "Attack" },
+      "signs": { "kuat": { "clip": "Ready", "text": "Kepalanya ditarik tinggi. Hantaman berat datang!" } }
+    },
+    "simpang": {
+      "hp": 370, "power": 31, "exp": 400, "weak": "hujan", "boss": true,
+      "pattern": ["biasa", "kuat", "diam"],
+      "clips": { "biasa": "Attack", "kuat": "Barge", "tilang": "Ticket" },
+      "signs": {
+        "biasa": { "clip": "Green", "text": "Lampu hijau. Ia siap jalan.", "light": 2 },
+        "kuat": { "clip": "Yellow", "text": "Lampu kuning. Ia siap menerobos!", "light": 1 },
+        "diam": { "clip": "Red", "text": "Lampu merah. Jangan menyerang!", "light": 0 }
+      }
+    }
+  }
+}

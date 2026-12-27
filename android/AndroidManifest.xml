@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nomor versi dan SDK diisi oleh tools/apk.mjs. Sengaja tanpa izin internet: semua isi game ada di dalam APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.pradipayogananda.nyala">
+  <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+  <application android:label="Nyala" android:icon="@mipmap/ikon" android:theme="@style/Malam" android:appCategory="game" android:enableOnBackInvokedCallback="true">
+    <!-- configChanges: memutar HP tidak memulai ulang game -->
+    <activity android:name=".MainActivity" android:exported="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

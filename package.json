@@ -1,0 +1,14 @@
+{
+  "name": "nyala",
+  "version": "1.0.0",
+  "author": "Pradipa Yogananda - 20230140103",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "hp": "node tools/serve.mjs --hp",
+    "apk": "node tools/apk.mjs",
+    "check": "node tools/check.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "hossei": {
+    "name": "Hossei",
+    "about": "Penyala lampu keliling. Pedangnya menyimpan sisa api kota.",
+    "side": "hero",
+    "model": "models/hossei.glb",
+    "holds": { "Weapon.R": ["arang", "Arang"], "Sheath": ["arang", "Arang_Sarung"] },
+    "shadow": { "joint": "Hips", "size": 0.62 },
+    "glows": [{ "joint": "Weapon.R", "at": [-0.33, 0.81, 0.62], "size": 0.75, "color": "FFA04A", "power": 0.16, "reach": 3.2 }],
+    "clips": {
+      "Idle": { "label": "Siaga", "loop": true, "free": true },
+      "Stand": { "label": "Santai", "loop": true, "free": true },
+      "Walk": { "label": "Jalan", "loop": true, "free": true, "speed": 1.2 },
+      "Run": { "label": "Lari", "loop": true, "free": true, "speed": 4.5 },
+      "Slash": { "label": "Tebas", "impact": 0.47, "face": [[0, "fierce"], [0.3, "shout"], [0.8, "ready"]] },
+      "Skill": { "label": "Jurus", "impact": 1.24, "face": [[0, "focus"], [0.66, "charge"], [1.14, "shout"], [1.7, "fierce"]] },
+      "Guard": { "label": "Bertahan", "loop": true, "face": [[0, "brace"]] },
+      "Block": { "label": "Menahan", "face": [[0, "hurt"], [0.3, "brace"]] },
+      "Hit": { "label": "Kena", "face": [[0, "hurt"], [0.42, "brace"]] },
+      "Down": { "label": "Tumbang", "hold": true, "loopFrom": 1.8, "face": [[0, "pain"], [0.7, "weary"]] },
+      "Rise": { "label": "Bangkit", "face": [[0, "brace"], [0.7, "ready"]] },
+      "Faint": { "label": "Pingsan", "hold": true, "loopFrom": 1.5333, "face": [[0, "weary"], [0.35, "faint"]] },
+      "Hop": { "label": "Lompat mundur" },
+      "Win": { "label": "Menang", "hold": true, "loopFrom": 1.5333, "face": [[0, "fierce"], [0.55, "proud"], [1.7, "smile"]] },
+      "Use": { "label": "Pakai barang", "impact": 0.8, "face": [[0, "search"], [0.45, "sip"], [1.2, "relief"]] },
+      "Float": { "label": "Melayang", "loop": true }
+    },
+    "sway": {
+      "PonchoFront": { "hertz": 1.8, "damping": 0.30, "air": 1.5, "in": 3, "out": 55, "side": 18 },
+      "PonchoFrontTip": { "hertz": 2.0, "damping": 0.24, "air": 2.0, "in": 4, "out": 45, "side": 16 },
+      "PonchoBack": { "hertz": 1.8, "damping": 0.30, "air": 1.7, "in": 2, "out": 60, "side": 18 },
+      "PonchoBackTip": { "hertz": 2.0, "damping": 0.24, "air": 2.2, "in": 4, "out": 45, "side": 16 },
+      "HairSide": { "hertz": 2.3, "damping": 0.28, "air": 1.8, "in": 2, "out": 45, "side": 22, "follow": 0.4 },
+      "HairSideTip": { "hertz": 2.5, "damping": 0.22, "air": 2.4, "in": 3, "out": 50, "side": 26 },
+      "HairBack": { "hertz": 2.3, "damping": 0.28, "air": 1.8, "in": 2, "out": 50, "side": 22, "follow": 0.25 },
+      "HairBackTip": { "hertz": 2.5, "damping": 0.22, "air": 2.4, "in": 3, "out": 50, "side": 26 },
+      "Hair": { "hertz": 4.2, "damping": 0.32, "air": 1.2, "in": 7, "out": 9, "side": 8 },
+      "Sheath": { "hertz": 4.4, "damping": 0.35, "air": 0.2, "in": 2, "out": 8, "side": 6 }
+    },
+    "eyes": [0, 1.385, 0.1],
+    "faces": {
+      "calm": { "label": "Tenang" },
+      "ready": { "label": "Siaga", "shapes": { "brows_angry": 0.5, "eyes_narrow": 0.35 } },
+      "fierce": { "label": "Garang", "shapes": { "brows_angry": 1, "eyes_narrow": 0.8, "mouth_frown": 0.8 } },
+      "shout": { "label": "Menyerang", "shapes": { "brows_angry": 1, "eyes_narrow": 0.45, "mouth_shout": 1 }, "rate": 34 },
+      "focus": { "label": "Fokus", "shapes": { "brows_angry": 0.6, "eyes_shut": 1, "mouth_frown": 0.4 } },
+      "charge": { "label": "Sekuat tenaga", "shapes": { "brows_angry": 1, "eyes_narrow": 1, "mouth_grit": 0.9 }, "shine": 1.6 },
+      "brace": { "label": "Menahan", "shapes": { "brows_angry": 1, "eyes_narrow": 1, "mouth_grit": 0.8 } },
+      "hurt": { "label": "Kena pukul", "shapes": { "brows_angry": 0.7, "eyes_squeeze": 1, "mouth_grit": 1 }, "rate": 40 },
+      "pain": { "label": "Kesakitan", "shapes": { "brows_worried": 1, "eyes_squeeze": 1, "mouth_wail": 1 }, "rate": 40 },
+      "weary": { "label": "Kepayahan", "shapes": { "brows_worried": 1, "eyes_half": 0.9, "mouth_pant": 1 }, "breath": 0.5, "rate": 7 },
+      "faint": { "label": "Pingsan", "shapes": { "brows_worried": 0.6, "eyes_shut": 1, "mouth_pant": 0.6 }, "rate": 3 },
+      "shock": { "label": "Kaget", "shapes": { "brows_raised": 1, "eyes_wide": 1, "mouth_gasp": 1 }, "rate": 40 },
+      "panic": { "label": "Panik", "shapes": { "brows_worried": 1, "eyes_wide": 0.6, "mouth_wail": 0.6 } },
+      "worried": { "label": "Cemas", "shapes": { "brows_worried": 0.9, "eyes_wide": 0.25, "mouth_frown": 1 } },
+      "annoyed": { "label": "Kesal", "shapes": { "brows_angry": 0.8, "eyes_half": 0.6, "mouth_frown": 1 }, "look": [-0.8, 0] },
+      "smirk": { "label": "Percaya diri", "shapes": { "brows_angry": 0.55, "eyes_narrow": 0.5, "mouth_smirk": 1 } },
+      "spark": { "label": "Membara", "shapes": { "brows_angry": 0.85, "eyes_narrow": 0.35, "mouth_smirk": 1 }, "shine": 2.2, "rate": 34 },
+      "proud": { "label": "Puas", "shapes": { "brows_angry": 0.3, "eyes_shut": 1, "mouth_smirk": 1 }, "rate": 10 },
+      "smile": { "label": "Senyum", "shapes": { "brows_raised": 0.3, "mouth_smile": 1 }, "rate": 10 },
+      "grin": { "label": "Girang", "shapes": { "brows_raised": 0.7, "eyes_happy": 1, "mouth_grin": 1 } },
+      "search": { "label": "Mencari", "shapes": { "brows_raised": 0.5, "eyes_half": 0.2 }, "look": [0.3, -1], "rate": 12 },
+      "sip": { "label": "Minum", "shapes": { "brows_raised": 0.4, "eyes_shut": 1, "mouth_gasp": 0.4 }, "rate": 10 },
+      "relief": { "label": "Lega", "shapes": { "brows_worried": 0.6, "eyes_shut": 1, "mouth_smile": 1 }, "rate": 9 },
+      "asleep": { "label": "Terpejam", "shapes": { "eyes_shut": 1 }, "rate": 8 }
+    }
+  },
+  "arang": {
+    "name": "Arang",
+    "about": "Pedang yang nyaris jadi arang. Di retakannya masih ada bara yang belum mau padam.",
+    "side": "prop",
+    "model": "models/arang.glb",
+    "height": 0.62,
+    "gap": 0.42
+  },
+  "kedip": {
+    "name": "Kedip",
+    "title": "Ngengat bohlam pecah",
+    "about": "Ngengat dari bohlam pecah. Lampunya berkedip cepat sebelum menukik.",
+    "side": "enemy",
+    "model": "models/kedip.glb",
+    "shadow": { "joint": "Body", "size": 0.75 },
+    "glows": [{ "joint": "Bulb", "at": [0, 0.76, 0], "size": 0.85, "color": "74F0BF", "power": 0.55, "reach": 3 }],
+    "clips": {
+      "Idle": { "label": "Siaga", "loop": true },
+      "Ready": { "label": "Ancang-ancang", "loop": true },
+      "Attack": { "label": "Serang", "impact": 0.57 },
+      "Hit": { "label": "Kena" },
+      "Down": { "label": "Tumbang", "hold": true }
+    }
+  },
+  "tiang": {
+    "name": "Tiang",
+    "title": "Lampu jalan yang patah",
+    "about": "Lampu jalan yang patah lalu belajar jalan. Menghantam pakai kepalanya sendiri.",
+    "side": "enemy",
+    "model": "models/tiang.glb",
+    "shadow": { "joint": "Body", "size": 0.8 },
+    "glows": [{ "joint": "Head", "at": [0, 2.54, 0.66], "size": 0.95, "color": "FFB53A", "power": 0.55, "reach": 4 }],
+    "clips": {
+      "Idle": { "label": "Siaga", "loop": true },
+      "Walk": { "label": "Jalan", "loop": true },
+      "Ready": { "label": "Ancang-ancang", "loop": true },
+      "Attack": { "label": "Serang", "impact": 0.63 },
+      "Hit": { "label": "Kena" },
+      "Down": { "label": "Tumbang", "hold": true }
+    }
+  },
+  "simpang": {
+    "name": "Simpang",
+    "title": "Penguasa perempatan",
+    "about": "Lampu merah raksasa, bos pertama. Warna mata yang menyala jadi isyarat geraknya.",
+    "side": "enemy",
+    "model": "models/simpang.glb",
+    "shadow": { "joint": "Hips", "size": 1.05 },
+    "glows": [
+      { "joint": "Torso", "at": [0, 1.655, 0.24], "size": 0.55, "color": "FF4030", "power": 0.5, "channel": 0, "reach": 4 },
+      { "joint": "Torso", "at": [0, 1.29, 0.24], "size": 0.55, "color": "FFB52E", "power": 0.5, "channel": 1 },
+      { "joint": "Torso", "at": [0, 0.925, 0.24], "size": 0.55, "color": "2FE08A", "power": 0.5, "channel": 2 }
+    ],
+    "clips": {
+      "Idle": { "label": "Siaga", "loop": true },
+      "Walk": { "label": "Jalan", "loop": true },
+      "Green": { "label": "Lampu hijau", "loop": true },
+      "Yellow": { "label": "Lampu kuning", "loop": true },
+      "Red": { "label": "Lampu merah", "loop": true },
+      "Attack": { "label": "Serang", "impact": 0.7 },
+      "Barge": { "label": "Terobos", "impact": 0.6 },
+      "Ticket": { "label": "Tilang", "impact": 0.3 },
+      "Hit": { "label": "Kena" },
+      "Down": { "label": "Tumbang", "hold": true }
+    }
+  }
+}

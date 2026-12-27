@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1226">
+  <title>Nyala, penampil aset</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="viewer.css">
+  <script>
+    // Tanpa ini p5 mengunduh terjemahan pesan error dari internet; kuncinya "bahasa-versi p5"
+    try { localStorage.setItem(`${navigator.language}-2.4.0`, "{}"); } catch {}
+  </script>
+  <script src="lib/p5.min.js" defer></script>
+  <script type="module" src="src/viewer/main.js"></script>
+</head>
+<body>
+  <main id="stage"></main>
+  <header id="sign">
+    <h1></h1>
+    <p id="about"></p>
+    <p id="facts"></p>
+  </header>
+  <div id="deck">
+    <div id="tabs" role="group" aria-label="Isi daftar tombol"></div>
+    <div id="moves" role="group"></div>
+  </div>
+  <nav id="lamps" aria-label="Pilih yang ditampilkan"></nav>
+  <p id="status" role="status">Menyalakan lampu kota…</p>
+  <script>
+    if (location.protocol === "file:") {
+      document.querySelector("#status").textContent = "Halaman ini harus dibuka lewat server. Jalankan \"npm run dev\" di folder proyek, lalu buka alamat yang muncul.";
+    }
+  </script>
+</body>
+</html>

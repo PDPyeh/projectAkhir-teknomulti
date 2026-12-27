@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="malam">#0d1226</color> <!-- warna malam di game/style.css -->
+  <style name="Malam" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/malam</item>
+    <item name="android:windowSplashScreenBackground">@color/malam</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>
