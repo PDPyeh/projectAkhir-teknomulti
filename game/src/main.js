@@ -63,7 +63,7 @@ class Game {
 
   /** Muat satu stage; hero baru hanya kalau mulai dari awal. */
   async load(index, state = newHero(this.rules)) {
-    if (this.stage) this.renderer.forget(this.stage.scene.chunks.map(({ mesh }) => mesh));
+    const old = this.stage?.scene;
     this.index = index;
     this.stage = await loadStage(STAGES[index]);
     for (const foe of this.stage.foes) {
@@ -75,6 +75,7 @@ class Game {
     }
     this.stage.scene.effects = this.effects.list;
     this.renderer.scene = this.stage.scene;
+    if (old) this.renderer.forget(old); // baru sekarang, karena selama memuat yang lama masih digambar
     this.state = state;
     this.seconds = 0;
     this.hud.open(this.stage);
@@ -196,6 +197,7 @@ class Game {
       this.clock.clear();
       this.renderer.relight();
       await this.load(index, state);
+      await this.prepare(() => new Promise(requestAnimationFrame));
       this.roam(this.stage.start);
       this.tellGoal();
     });

@@ -1,6 +1,8 @@
 // Bloom: cahaya yang meluber dari bagian yang menyala. Shader dunia menandai kadar nyalanya (0-1) di alfa kanvas; bagian itu
 // diperkecil jadi seperempat, diburamkan bertingkat di gambar yang makin kecil, lalu ditambahkan ke layar.
 // Ditulis langsung dengan WebGL karena lewat p5 tiap langkahnya jauh lebih mahal untuk HP.
+import { Program } from "./program.js";
+
 const LEVELS = 4;     // ukuran gambar buramnya: 1/4, 1/8, 1/16, 1/32
 const SPREAD = 0.85;  // terang tiap tingkat yang lebih lebar dibanding tingkat di bawahnya
 const POWER = 1.35;
@@ -52,20 +54,7 @@ export class Bloom {
   constructor(gl, glassy) {
     Object.assign(this, { gl, glassy, on: true, width: 0, height: 0, levels: [] });
     this.shape = gl.createVertexArray(); // kosong: titiknya dihitung dari gl_VertexID
-    this.programs = Object.fromEntries(Object.entries(PASSES).map(([name, source]) => [name, this.#program(source)]));
-  }
-
-  #program(source) {
-    const { gl } = this, program = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, COVER], [gl.FRAGMENT_SHADER, source]]) {
-      const shader = gl.createShader(type);
-      gl.shaderSource(shader, text);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`Shader bloom: ${gl.getProgramInfoLog(program)}`);
-    return { program, pixel: gl.getUniformLocation(program, "uPixel") };
+    this.programs = Object.fromEntries(Object.entries(PASSES).map(([name, source]) => [name, new Program(gl, COVER, source)]));
   }
 
   #texture(format, width, height) {
@@ -74,7 +63,7 @@ export class Bloom {
     gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     for (const edge of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, edge, gl.CLAMP_TO_EDGE);
-    return { texture, width, height };
+    return { texture, width, height, pixel: [1 / width, 1 / height] };
   }
 
   #resize(width, height) {
@@ -94,12 +83,11 @@ export class Bloom {
   }
 
   #run(name, from, to = this) {
-    const { gl, programs: { [name]: { program, pixel } } } = this;
+    const { gl } = this, program = this.programs[name].use();
     gl.bindFramebuffer(gl.FRAMEBUFFER, to.frame ?? null);
     gl.viewport(0, 0, to.width, to.height);
-    gl.useProgram(program);
     gl.bindTexture(gl.TEXTURE_2D, from.texture);
-    gl.uniform2f(pixel, 1 / from.width, 1 / from.height);
+    program.set("uPixel", from.pixel);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

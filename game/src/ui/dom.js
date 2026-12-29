@@ -17,7 +17,7 @@ export function el(spec, { text, data, style, aria, ...props } = {}, children = 
 /** Putar ulang animasi CSS sebuah elemen. */
 export function replay(node, name) {
   node.classList.remove(name);
-  void node.offsetWidth; // paksa browser menghitung ulang, supaya animasinya mulai dari awal
+  void getComputedStyle(node).animationName; // browser menghitung ulang gayanya saja, tanpa tata letak, supaya animasinya mulai dari awal
   node.classList.add(name);
 }
 

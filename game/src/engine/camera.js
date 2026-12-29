@@ -1,10 +1,11 @@
 // Sutradara kamera. Tiap bidikan ditulis sebagai "apa yang harus terlihat"; jaraknya menyesuaikan layar tegak maupun mendatar.
 import { clamp, mix, radians, turnBetween } from "./math.js";
+import { viewport } from "./viewport.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 export const glide = (t) => 1 - (1 - t) ** 3;                              // cepat lalu mengendap
 export const sweep = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2); // mengayun
-export const tall = () => innerHeight > innerWidth;                        // layar tegak
+export const tall = () => viewport.height > viewport.width;                // layar tegak
 
 export class Director {
   #travel = null;
@@ -60,13 +61,13 @@ export class Director {
 
   /** Hitung jarak dan geseran supaya bidikan muat di bagian layar yang bebas. */
   #solve({ at, size, yaw = 0, pitch = 0, roll = 0, fov = 42, distance }) {
-    const { top, right, bottom, left } = this.insets;
+    const { top, right, bottom, left } = this.insets, { width, height } = viewport;
     const angle = radians(tall() ? Math.min(fov * 1.22, 74) : fov), reach = Math.tan(angle / 2);
-    const forHeight = size && size[1] / 2 / reach * innerHeight / Math.max(innerHeight - top - bottom, 80);
-    const forWidth = size && size[0] / 2 / (reach * innerWidth / innerHeight) * innerWidth / Math.max(innerWidth - left - right, 80);
+    const forHeight = size && size[1] / 2 / reach * height / Math.max(height - top - bottom, 80);
+    const forWidth = size && size[0] / 2 / (reach * width / height) * width / Math.max(width - left - right, 80);
     return {
       x: at[0], y: at[1], z: at[2], yaw: radians(yaw), pitch: radians(pitch), roll: radians(roll), fov: angle,
-      distance: distance ?? Math.max(forHeight, forWidth), right: (left - right) / innerWidth, up: (bottom - top) / innerHeight,
+      distance: distance ?? Math.max(forHeight, forWidth), right: (left - right) / width, up: (bottom - top) / height,
     };
   }
 

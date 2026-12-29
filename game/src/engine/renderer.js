@@ -1,30 +1,35 @@
 // Juru gambar: satu kanvas p5 untuk permainan dan penampil aset. Isinya ditentukan `scene`, sudut pandangnya `view`.
+// Yang padat digambar Solids; p5 memegang kanvas, kamera, dan semua yang tembus pandang.
 import { Bloom } from "./bloom.js";
-import { burstGeometry, glowGeometry, movePoints, ribbonGeometry, shadowGeometry, toGeometry } from "./geometry.js";
-import { clamp, linear, radians } from "./math.js";
-import { LAMPS, createShaders } from "./shaders.js";
+import { burstGeometry, haloGeometry, ribbonGeometry, shadowGeometry } from "./geometry.js";
+import { DIM } from "./lightmap.js";
+import { clamp, linear } from "./math.js";
+import { Pace, limitFor } from "./pace.js";
+import { BLOBS, CHANNELS, DOTS, createShaders } from "./shaders.js";
+import { Solids } from "./solids.js";
+import { viewport } from "./viewport.js";
 
-const OWN_LAMPS = 2; // slot lampu untuk cahaya pemain dan efek; sisanya milik kota
-const POSTER = { tones: ["10162e", "2c3c66", "93a3c4", "f1ead8"], fire: "ffb15c", key: [-0.42, 0.72, 0.55] };
-const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const OWN_LAMPS = 2; // cahaya pemain dan efek yang ikut menerangi sekitarnya, dari yang terkuat
 
 export class Renderer {
   /**
    * scene: { sky, light, dome, floor, chunks, lamps, props, actors, effects }
    *   chunks   [{ mesh, at, radius }] bagian kota yang diam
    *   lamps    [{ at, color, reach, power, ... , of }] semua lampu; `of` = benda pemiliknya kalau bisa padam
-   *   props    [{ mesh, at, turn, glow, visible, lamps }] benda yang bisa berubah
+   *   props    [{ mesh, at, turn, glow, visible, reach }] benda yang bisa berubah
    * view: { eye, at, up, fov, shift }
-   * update(dt) dipanggil sebelum tiap gambar, drawn() sesudahnya.
+   * update(dt) dipanggil sebelum tiap gambar, drawn() sesudahnya, dan paced(pace) tiap detik.
    */
   constructor(parent, label) {
-    Object.assign(this, { scene: null, view: null, update() {}, drawn() {}, resized() {} });
+    Object.assign(this, { scene: null, view: null, update() {}, drawn() {}, resized() {}, paced() {} });
     this.clock = 0;
     this.dim = 1;  // terang seluruh lampu kota, 0-1
     this.wash = [0, 0, 0, 0];
-    this.slow = 0;
+    this.sharp = Math.min(devicePixelRatio, 2);
+    this.pace = new Pace(this.sharp);
     this.blurred = false; // gambarnya sedang diburamkan CSS
-    this.shapes = new Map();
+    this.glows = []; // cahaya yang berpindah, diisi ulang tiap gambar
+    this.near = [];  // bagian kota yang masuk layar
     this.ready = new Promise((resolve) => {
       window.p5.disableFriendlyErrors = true;
       this.sketch = new window.p5((p) => {
@@ -34,7 +39,7 @@ export class Renderer {
         };
         p.draw = () => this.#draw(p);
         p.windowResized = () => {
-          p.resizeCanvas(innerWidth, innerHeight);
+          p.resizeCanvas(viewport.width, viewport.height);
           this.resized();
         };
       }, parent);
@@ -42,11 +47,10 @@ export class Renderer {
   }
 
   #setup(p, label) {
-    this.sharp = Math.min(devicePixelRatio, 2);
     p.pixelDensity(this.sharp);
     p.createCanvas(1, 1, p.WEBGL);
     p.setAttributes({ preserveDrawingBuffer: false, stencil: false }); // hemat satu salinan layar penuh tiap gambar; p5 mengganti kanvasnya di sini
-    p.resizeCanvas(innerWidth, innerHeight);
+    p.resizeCanvas(viewport.width, viewport.height);
     this.canvas = p.canvas;
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute("role", "img");
@@ -54,13 +58,21 @@ export class Renderer {
     this.gl = p.drawingContext;
     this.#ownBlending();
     this.bloom = new Bloom(this.gl, this.glassy);
+    this.solids = new Solids(this.gl);
     this.shaders = createShaders(p);
     this.camera = p.createCamera();
     p.setCamera(this.camera);
     p.noStroke();
-    this.dot = glowGeometry([{ at: [0, 0, 0], color: [1, 1, 1], power: 1, halo: 1 }]);
     this.shadow = shadowGeometry();
+    this.halo = { glow: Array(CHANNELS).fill(0), at: Array(DOTS * 4).fill(0), hue: Array(DOTS * 3).fill(0) };
+    this.blob = { at: Array(BLOBS * 4).fill(0), dark: Array(BLOBS).fill(0) };
     this.effectShapes = { burst: burstGeometry(90), bolt: ribbonGeometry(14, -1, 3), arc: ribbonGeometry(28) };
+    const beat = (now) => {
+      const hertz = this.pace.tick(now);
+      if (hertz) p.frameRate(limitFor(hertz));
+      requestAnimationFrame(beat);
+    };
+    requestAnimationFrame(beat);
   }
 
   /** p5 menyalakan sendiri blending dan tulis-kedalaman di tengah gambar; di sini keduanya hanya diatur lewat this.glassy. */
@@ -81,29 +93,27 @@ export class Renderer {
     this.wash = [0, 0, 0, 0];
   }
 
-  /** Kirim bentuk ke GPU lebih awal, supaya tidak tersendat saat pertama terlihat. */
-  warm(mesh) {
-    if (!this.shapes.has(mesh)) this.shapes.set(mesh, toGeometry(mesh));
-    return this.shapes.get(mesh);
-  }
-
   /**
    * Kirim semua bentuk dan shader ke GPU selagi layarnya masih tertutup, supaya gambar pertama dan serangan pertama tidak tersendat.
    * step(bagian yang sudah, 0-1) ditunggu tiap beberapa milidetik, supaya halaman sempat bergerak. Sesudahnya gambarnya jalan terus.
    */
   async prepare(actors, extras, step) {
-    const { sketch: p, gl, scene, shaders } = this;
-    const skinned = actors.flatMap(({ model, visage }) => (visage ? [model.mesh, visage.mesh] : [model.mesh]));
-    const still = [...actors.flatMap(({ holds }) => Object.values(holds)), ...[...scene.chunks, ...scene.props].map(({ mesh }) => mesh), scene.floor, scene.dome, ...extras];
-    const jobs = [
-      ...[...new Set(skinned)].map((mesh) => ["skinned", () => this.warm(mesh)]),
-      ...[...new Set(still)].map((mesh) => ["still", () => this.warm(mesh)]),
-      ["shadow", () => this.shadow], ["halo", () => this.dot], ...Object.entries(this.effectShapes).map(([kind, shape]) => [kind, () => shape]),
-    ];
+    const { sketch: p, gl, scene, shaders, solids } = this, corner = { at: [0, 0, 0], reach: 0, glow: [0, 0, 0] };
+    const bodies = actors.map((actor) => () => solids.actor(actor));
+    const meshes = [...[...scene.chunks, ...scene.props].map(({ mesh }) => mesh), scene.floor, scene.dome, ...extras].map((mesh) => () => solids.prop({ ...corner, mesh }));
+    const glass = [["shadow", this.shadow], ["halo", scene.halos ??= haloGeometry(scene.lamps)], ...Object.entries(this.effectShapes)];
+    const solid = (draw) => () => {
+      solids.begin({ scene, view: { eye: [0, 0, 0], shift: [0, 0] }, camera: this.camera, dim: 1, flicker: 1, wash: [0, 0, 0, 0] }, []);
+      draw();
+      solids.end();
+    };
+    const jobs = [...[...bodies, ...meshes].map(solid), ...glass.map(([kind, shape]) => () => {
+      p.shader(shaders[kind]);
+      p.model(shape);
+    })];
     let rested = performance.now();
-    for (const [i, [shader, shape]] of jobs.entries()) {
-      p.shader(shaders[shader]);
-      p.model(shape());
+    for (const [i, job] of jobs.entries()) {
+      job();
       if (performance.now() - rested < 12 && i < jobs.length - 1) continue;
       // Perintahnya baru antre: tunggu sampai GPU benar-benar selesai, supaya persennya jujur dan judulnya terbuka mulus
       const sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -115,224 +125,113 @@ export class Renderer {
     p.loop();
   }
 
-  /** Lupakan bentuk milik stage lama. */
-  forget(meshes) {
-    for (const mesh of meshes) {
-      const shape = this.shapes.get(mesh);
-      if (shape) this.sketch.freeGeometry(shape);
-      this.shapes.delete(mesh);
-    }
+  /** Lupakan bentuk milik stage lama yang tidak dipakai stage sekarang. */
+  forget(old) {
+    const meshes = ({ chunks, props, dome, floor }) => [...[...chunks, ...props].map(({ mesh }) => mesh), dome, floor], used = new Set(meshes(this.scene));
+    for (const mesh of meshes(old)) if (!used.has(mesh)) this.solids.forget(mesh);
+    if (old.halos) this.sketch.freeGeometry(old.halos);
   }
 
   #draw(p) {
-    const { gl, shaders } = this;
+    const { gl, solids, glows, near } = this, began = performance.now();
     const dt = Math.min(p.deltaTime / 1000, 0.1);
-    this.#keepSmooth(p, dt); // sebelum menggambar, karena mengganti resolusi mengosongkan kanvas
+    const density = this.blurred ? 0.5 : this.sharp; // di balik blur, resolusi kecil sudah cukup
+    if (p.pixelDensity() !== density) p.pixelDensity(density); // sebelum menggambar, karena mengganti resolusi mengosongkan kanvas
     this.clock += dt;
-    this.flicker = Math.sin(this.clock * 21) + Math.sin(this.clock * 8.3) + Math.sin(this.clock * 3.1) > 0.2 ? 1 : 0.12;
+    this.flicker = Math.sin(this.clock * 21) + Math.sin(this.clock * 8.3) + Math.sin(this.clock * 3.1) > 0.2 ? 1 : DIM;
     this.update(dt);
     const { scene, view } = this;
     if (!scene || !view) return;
-    const { eye, at, up, fov } = view;
+    const { eye, at, up, fov } = view, lens = lensOf(view);
     this.camera.camera(eye[0], -eye[1], eye[2], at[0], -at[1], at[2], -up[0], up[1], -up[2]);
     this.camera.perspective(fov, p.width / p.height, 0.1, 260);
 
     p.background(0);
-    p.scale(1, -1, 1); // Y ke atas, seperti Blender dan glTF
-    const actors = scene.actors.filter((actor) => actor.visible && this.#sees(actor.at, 5)), props = scene.props.filter((prop) => prop.visible && this.#sees(prop.at, prop.reach ?? 4));
-    const glows = [...actors.flatMap(glowsOf), ...scene.effects.flatMap((effect) => effect.glow?.() ?? [])].sort((a, b) => b.power - a.power);
-    this.own = glows.filter(({ reach }) => reach).slice(0, OWN_LAMPS);
-    for (const shader of [shaders.skinned, shaders.still]) this.#air(shader);
+    const actors = scene.actors.filter((actor) => actor.visible && sees(lens, actor.at, 5));
+    glows.length = 0;
+    for (const actor of actors) glows.push(...glowsOf(actor));
+    for (const effect of scene.effects) if (effect.glow) glows.push(...effect.glow());
+    glows.sort((a, b) => b.power - a.power);
+    near.length = 0;
+    for (const chunk of scene.chunks) {
+      if (!sees(lens, chunk.at, chunk.radius)) continue;
+      chunk.far = Math.hypot(chunk.at[0] - eye[0], chunk.at[2] - eye[2]);
+      near.push(chunk);
+    }
+    near.sort((a, b) => a.far - b.far); // yang dekat dulu, supaya yang tertutup tidak ikut diwarnai
 
     this.glassy(false);
     gl.enable(gl.CULL_FACE);
-    for (const actor of actors) this.#drawActor(p, actor);
-    for (const prop of props) this.#drawProp(p, prop);
-    p.shader(shaders.still);
-    this.#surface(shaders.still, { glow: [this.dim, this.flicker * this.dim, this.dim] });
-    const near = scene.chunks.filter(({ at, radius }) => this.#sees(at, radius))
-      .sort((a, b) => Math.hypot(a.at[0] - eye[0], a.at[2] - eye[2]) - Math.hypot(b.at[0] - eye[0], b.at[2] - eye[2]));
-    this.drawnChunks = near.length;
-    for (const chunk of near) {
-      this.#lamps(shaders.still, chunk.lamps ??= this.#lampsNear(chunk.at, chunk.radius * 0.7));
-      p.model(this.warm(chunk.mesh));
-    }
-    for (const [mesh, y] of [[scene.floor, 0], [scene.dome, eye[1]]]) {
-      p.push();
-      p.translate(eye[0], y, eye[2]);
-      p.model(this.warm(mesh));
-      p.pop();
-    }
+    solids.begin(this, glows.filter(({ reach }) => reach).slice(0, OWN_LAMPS));
+    for (const actor of actors) solids.actor(actor);
+    for (const prop of scene.props) if (prop.visible && sees(lens, prop.at, prop.reach ?? 4)) solids.prop(prop);
+    solids.chunks(near);
+    solids.prop({ mesh: scene.floor, at: [eye[0], 0, eye[2]], reach: 90 });
+    solids.prop({ mesh: scene.dome, at: eye });
+    solids.end();
 
     gl.disable(gl.CULL_FACE);
+    p.scale(1, -1, 1); // Y ke atas, seperti Blender dan glTF
     this.glassy(true); // mulai dari sini yang tembus pandang: bayangan, pendar, efek
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); // bayangan tidak mengubah tanda nyala untuk Bloom
     this.#drawShadows(p, actors);
-    this.#drawGlows(p, glows, props);
+    this.#drawGlows(p, glows);
     if (scene.effects.length) this.#drawEffects(p, scene.effects);
     this.bloom.draw();
     this.glassy(false);
     this.drawn();
+    this.#keepSmooth(p.deltaTime, performance.now() - began);
   }
 
   /** Letak titik dunia di layar dalam piksel CSS, atau null kalau di belakang kamera. */
   project(point) {
-    const { eye, at, up, fov, shift } = this.view;
-    const forward = unit(at.map((value, i) => value - eye[i])), side = unit(cross(forward, up)), top = cross(side, forward);
-    const to = point.map((value, i) => value - eye[i]), depth = dot(to, forward), tall = Math.tan(fov / 2) * depth;
+    const { eye, forward, side, top, tall, wide, shift } = lensOf(this.view);
+    const to = point.map((value, i) => value - eye[i]), depth = dot(to, forward);
     if (depth < 0.1) return null;
-    return [(dot(to, side) / (tall * innerWidth / innerHeight) + shift[0] + 1) / 2 * innerWidth, (1 - dot(to, top) / tall - shift[1]) / 2 * innerHeight];
-  }
-
-  /** Apakah bola ini masuk layar. */
-  #sees([x, y, z], radius) {
-    const { eye, at, up, fov, shift } = this.view;
-    const forward = unit(at.map((value, i) => value - eye[i])), side = unit(cross(forward, up)), top = cross(side, forward);
-    const to = [x - eye[0], y - eye[1], z - eye[2]], depth = dot(to, forward);
-    if (depth < -radius) return false;
-    const tall = Math.tan(fov / 2), wide = tall * innerWidth / innerHeight;
-    return [[side, wide, shift[0]], [top, tall, shift[1]]].every(([axis, slope, moved]) =>
-      Math.abs(dot(to, axis)) - radius * Math.hypot(1, slope) < Math.max(depth, 0) * slope * (1 + Math.abs(moved)));
-  }
-
-  #lampsNear(at, room = 0) {
-    const weight = (lamp) => {
-      const far = Math.max(Math.hypot(lamp.at[0] - at[0], lamp.at[1] - at[1], lamp.at[2] - at[2]) - room, 0);
-      return lamp.power * lamp.reach * Math.max(1 - far / lamp.reach, 0);
-    };
-    return this.scene.lamps.map((lamp) => [weight(lamp), lamp]).filter(([value]) => value > 0)
-      .sort((a, b) => b[0] - a[0]).slice(0, LAMPS - OWN_LAMPS).map(([, lamp]) => lamp);
-  }
-
-  #lamps(shader, lamps) {
-    const at = [], color = [];
-    const add = ([x, y, z], reach, tint, power) => {
-      at.push(x, y, z, reach);
-      color.push(tint[0] * power, tint[1] * power, tint[2] * power);
-    };
-    for (const lamp of lamps) {
-      const on = lamp.of ? lamp.of.glow[lamp.channel ?? 0] : lamp.flicker ? this.flicker : 1;
-      add(lamp.at, lamp.reach, lamp.color, lamp.power * this.scene.light.lamps * on * this.dim);
-    }
-    for (const glow of this.own) add(glow.at, glow.reach, glow.color, glow.power);
-    while (at.length < LAMPS * 4) add([0, -50, 0], 1, [0, 0, 0], 0);
-    shader.setUniform("uLampAt", at);
-    shader.setUniform("uLampColor", color);
-  }
-
-  /** Langit, kabut, dan warna poster: sama untuk semua benda di satu gambar. */
-  #air(shader) {
-    const { sky, light } = this.scene;
-    const turn = radians(sky.moon.turn), height = radians(sky.moon.height);
-    const scaled = (hex, power) => linear(hex).map((value) => value * power);
-    const uniforms = {
-      uShift: this.view.shift, uEye: this.view.eye,
-      uSkyLight: scaled(light.sky, light.power), uGroundLight: scaled(light.ground, light.power), uMoonLight: scaled(sky.moon.color, light.moon),
-      uMoonAt: [Math.sin(turn) * Math.cos(height), Math.sin(height), Math.cos(turn) * Math.cos(height)],
-      uFogColor: linear(sky.horizon), uFog: this.scene.fog ?? sky.fog,
-      uTones: POSTER.tones.flatMap(rgb), uFire: rgb(POSTER.fire), uKey: unit(POSTER.key),
-    };
-    for (const [name, value] of Object.entries(uniforms)) shader.setUniform(name, value);
-  }
-
-  #surface(shader, { glow = [1, 1, 1], rim = 0, flash = 0, poster = 0, plain = false }) {
-    shader.setUniform("uGlow", glow);
-    shader.setUniform("uRim", rim);
-    shader.setUniform("uFlash", flash);
-    shader.setUniform("uPoster", poster);
-    shader.setUniform("uWash", poster || plain ? [0, 0, 0, 0] : this.wash); // yang bergaya poster tidak ikut tercelup
-  }
-
-  #drawActor(p, actor) {
-    const { skinned, still } = this.shaders;
-    const look = { glow: actor.glow, rim: 1, flash: actor.flash, poster: actor.poster }, lamps = this.#lampsNear(actor.at);
-    p.push();
-    p.translate(...actor.at);
-    p.rotateY(actor.facing);
-    p.shader(skinned);
-    skinned.setUniform("uJoints", actor.rows);
-    this.#surface(skinned, look);
-    this.#lamps(skinned, lamps);
-    p.model(this.warm(actor.model.mesh));
-    if (actor.visage) {
-      const { visage } = actor, shape = this.warm(visage.mesh);
-      if (visage.moved) movePoints(shape, visage.mesh.position);
-      visage.moved = false;
-      p.model(shape);
-    }
-    if (actor.holds) {
-      p.shader(still);
-      this.#surface(still, look);
-      this.#lamps(still, lamps);
-      for (const [joint, mesh] of Object.entries(actor.holds)) {
-        p.push();
-        p.applyMatrix(...actor.jointMatrix(joint));
-        p.model(this.warm(mesh));
-        p.pop();
-      }
-    }
-    p.pop();
-  }
-
-  #drawProp(p, prop) {
-    const { still } = this.shaders;
-    p.push();
-    p.translate(...prop.at);
-    p.rotateY(prop.turn ?? 0);
-    if (prop.size) p.scale(prop.size);
-    p.shader(still);
-    this.#surface(still, { rim: 0, ...prop });
-    this.#lamps(still, prop.moves ? this.#lampsNear(prop.at) : prop.near ??= this.#lampsNear(prop.at));
-    p.model(this.warm(prop.mesh));
-    p.pop();
+    return [(dot(to, side) / (wide * depth) + shift[0] + 1) / 2 * viewport.width, (1 - dot(to, top) / (tall * depth) - shift[1]) / 2 * viewport.height];
   }
 
   #drawShadows(p, actors) {
-    const { shadow } = this.shaders;
+    const { blob: { at, dark }, shaders: { shadow } } = this;
+    dark.fill(0);
+    let count = 0;
+    for (const actor of actors) {
+      if (actor.ground === null || count === BLOBS) continue; // sedang di langit
+      const { joint, size } = actor.cast.shadow, floor = actor.ground ?? 0, [x, y, z] = actor.toWorld(actor.jointMatrix(joint).subarray(12, 15));
+      [at[count * 4], at[count * 4 + 1], at[count * 4 + 2], at[count * 4 + 3]] = [x, floor + 0.014, z, size];
+      dark[count++] = clamp(0.9 - (y - floor) * 0.4, 0.25, 0.7);
+    }
+    at.fill(0, count * 4);
+    if (!count) return;
     p.shader(shadow);
     shadow.setUniform("uShift", this.view.shift);
-    for (const actor of actors) {
-      if (actor.ground === null) continue; // sedang di langit
-      const { joint, size } = actor.cast.shadow, floor = actor.ground ?? 0;
-      const [x, y, z] = actor.toWorld(actor.jointMatrix(joint).subarray(12, 15));
-      p.push();
-      p.translate(x, floor + 0.014, z);
-      p.scale(size, 1, size);
-      shadow.setUniform("uDark", clamp(0.9 - (y - floor) * 0.4, 0.25, 0.7));
-      p.model(this.shadow);
-      p.pop();
-    }
+    shadow.setUniform("uBlob", at);
+    shadow.setUniform("uDark", dark);
+    p.model(this.shadow);
   }
 
-  #drawGlows(p, glows, props) {
-    const { gl, scene, shaders: { halo } } = this;
+  /** Pendar semua lampu dan semua cahaya yang berpindah, sekali gambar. */
+  #drawGlows(p, glows) {
+    const { gl, scene, halo: { glow, at, hue }, shaders: { halo } } = this;
+    glow[0] = this.dim;
+    glow[1] = this.flicker * this.dim;
+    let channel = 2, count = 0;
+    for (const { of, channel: own = 0 } of scene.lamps) if (of) glow[channel++] = of.visible ? of.glow[own] : 0;
+    for (const { at: [x, y, z], color, power, size } of glows) {
+      if (!size || count === DOTS) continue;
+      [at[count * 4], at[count * 4 + 1], at[count * 4 + 2], at[count * 4 + 3]] = [x, y, z, size];
+      for (let i = 0; i < 3; i++) hue[count * 3 + i] = color[i] * power * 1.6;
+      count++;
+    }
+    at.fill(0, count * 4);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); // menambah cahaya tanpa membuat warnanya mentok
     p.shader(halo);
     halo.setUniform("uShift", this.view.shift);
     halo.setUniform("uFog", scene.fog ?? scene.sky.fog);
-    halo.setUniform("uGlow", [this.dim, this.flicker * this.dim, this.dim]);
-    halo.setUniform("uSize", 1);
-    halo.setUniform("uHue", [1, 1, 1]);
-    p.model(scene.halos ??= glowGeometry(scene.lamps.filter((lamp) => !lamp.of)));
-    for (const prop of props) {
-      if (!prop.lamps?.length) continue;
-      p.push();
-      p.translate(...prop.at);
-      p.rotateY(prop.turn ?? 0);
-      halo.setUniform("uGlow", prop.glow);
-      p.model(prop.halos ??= glowGeometry(prop.lamps));
-      p.pop();
-    }
-    halo.setUniform("uGlow", [1, 1, 1]);
-    for (const { at, color, power, size } of glows) {
-      if (!size) continue;
-      p.push();
-      p.translate(...at);
-      halo.setUniform("uSize", size);
-      halo.setUniform("uHue", color.map((value) => value * power * 1.6));
-      p.model(this.dot);
-      p.pop();
-    }
+    halo.setUniform("uGlow", glow);
+    halo.setUniform("uDotAt", at);
+    halo.setUniform("uDotHue", hue);
+    p.model(scene.halos ??= haloGeometry(scene.lamps));
   }
 
   #drawEffects(p, effects) {
@@ -354,16 +253,15 @@ export class Renderer {
     }
   }
 
-  /** Turunkan resolusi kalau HP tidak kuat, daripada gambarnya patah-patah; bloom dilepas sebelum gambarnya jadi kasar. Di balik blur, resolusi kecil sudah cukup. */
-  #keepSmooth(p, dt) {
-    this.slow = this.blurred ? 0 : clamp(this.slow + (dt > 1 / 40 ? dt : -dt / 2), 0, 2);
-    if (this.slow >= 1.5 && this.sharp > 0.75) {
-      this.slow = 0;
-      if (this.sharp <= 1 && this.bloom.on) this.bloom.on = false;
-      else this.sharp = Math.max(0.75, this.sharp - 0.25);
+  /** Kalau HP-nya tidak kuat, mutunya yang turun, bukan kelancarannya. */
+  #keepSmooth(gap, work) {
+    const { pace } = this;
+    if (this.blurred) pace.restart();
+    else if (pace.frame(gap, work)) {
+      this.sharp = pace.quality.sharp;
+      this.bloom.on = pace.quality.bloom;
+      this.paced(pace);
     }
-    const density = this.blurred ? 0.5 : this.sharp;
-    if (p.pixelDensity() !== density) p.pixelDensity(density);
   }
 }
 
@@ -374,9 +272,27 @@ function unit(v) {
   return v.map((value) => value / length);
 }
 
-/** Cahaya yang sedang keluar dari satu pemain, sudah di koordinat dunia. */
+/** Arah dan bukaan kamera, untuk tahu apa yang masuk layar dan di mana letaknya. */
+function lensOf({ eye, at, up, fov, shift }) {
+  const forward = unit(at.map((value, i) => value - eye[i])), side = unit(cross(forward, up)), tall = Math.tan(fov / 2);
+  return { eye, shift, forward, side, top: cross(side, forward), tall, wide: tall * viewport.width / viewport.height };
+}
+
+/** Apakah bola ini masuk layar. */
+function sees({ eye, shift, forward, side, top, tall, wide }, [x, y, z], radius) {
+  const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2], depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
+  if (depth < -radius) return false;
+  const inside = (axis, slope, moved) => Math.abs(dx * axis[0] + dy * axis[1] + dz * axis[2]) - radius * Math.sqrt(1 + slope * slope) < Math.max(depth, 0) * slope * (1 + Math.abs(moved));
+  return inside(side, wide, shift[0]) && inside(top, tall, shift[1]);
+}
+
+/** Cahaya yang sedang keluar dari satu pemain, di koordinat dunia; objeknya dipakai ulang tiap gambar. */
 function glowsOf(actor) {
-  return (actor.cast.glows ?? []).map(({ joint, at, size, color, power, channel = 0, reach }) => ({
-    at: actor.locate(joint, at), size, reach, color: linear(color), power: power * clamp(actor.glow[channel], 0, 5),
-  }));
+  const { glows = [] } = actor.cast;
+  actor.glows ??= glows.map(({ size, reach, color }) => ({ size, reach, color: linear(color) }));
+  glows.forEach(({ joint, at, power, channel = 0 }, i) => {
+    actor.glows[i].at = actor.locate(joint, at);
+    actor.glows[i].power = power * clamp(actor.glow[channel], 0, 5);
+  });
+  return actor.glows;
 }

@@ -5,7 +5,9 @@ import android.graphics.Rect;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
@@ -46,6 +48,7 @@ public class MainActivity extends Activity {
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
     setContentView(web);
     fillScreen();
+    steadyScreen();
     web.loadUrl("https://" + HOST + "/index.html");
   }
 
@@ -105,6 +108,16 @@ public class MainActivity extends Activity {
   private void fillScreen() {
     web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
       | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+  }
+
+  /** Minta layar 60 Hz. Gamenya menggambar 60 kali per detik, jadi di layar 90 atau 120 Hz iramanya tidak rata dan tenaganya terbuang. */
+  @SuppressWarnings("deprecation")
+  private void steadyScreen() {
+    WindowManager.LayoutParams look = getWindow().getAttributes();
+    for (Display.Mode mode : getWindowManager().getDefaultDisplay().getSupportedModes()) {
+      if (Math.abs(mode.getRefreshRate() - 60) < 1) look.preferredRefreshRate = mode.getRefreshRate(); // sebelum Android 14 harus persis salah satu yang ada
+    }
+    getWindow().setAttributes(look);
   }
 
   @Override

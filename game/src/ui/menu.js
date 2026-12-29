@@ -12,7 +12,7 @@ const PAGES = {
   barang: ["Barang", "Isi tas. Kopi dan baterai bisa dipakai sekarang."],
   monster: ["Monster", "Terbang ke sarang mereka dan baca kelemahannya."],
   status: ["Status", "Level, tenaga, dan pedang Arang."],
-  sistem: ["Sistem", "Cara main, suara, getaran kamera, dan ulang stage."],
+  sistem: ["Sistem", "Cara main, suara, getaran kamera, FPS, dan ulang stage."],
   ...(quit && { keluar: ["Keluar", "Tutup game."] }),
 };
 const wordHeight = () => Math.min(innerWidth, innerHeight) * 0.24; // judul raksasa di pojok kiri atas
@@ -27,8 +27,13 @@ const VIEWS = {
 };
 
 export class Menu {
-  constructor({ rules, director, wipe, sky }) {
+  constructor({ rules, director, wipe, sky, renderer }) {
     Object.assign(this, { rules, director, wipe, sky });
+    this.meter = document.querySelector("#meter");
+    renderer.paced = ({ rate, work }) => {
+      const { width, height } = renderer.canvas;
+      if (!this.meter.hidden) this.meter.textContent = `${Math.round(rate)} fps, ${work.toFixed(1)} ms, ${width} × ${height}`;
+    };
     this.node = document.querySelector("#menu");
     this.word = document.querySelector("#word");
     this.vitals = createVitals();
@@ -158,6 +163,7 @@ export class Menu {
     this.#page("sistem", [
       { id: "suara", title: "Suara", side: sound.mode, about: "Musik dan efek, efek saja, atau mati.", pick: () => { sound.nextMode(); this.sistemPage("suara"); } },
       { id: "getar", title: "Getaran", side: this.director.steady ? "Mati" : "Nyala", about: "Kamera bergetar saat pukulan kena.", pick: () => { this.director.steady = !this.director.steady; this.sistemPage("getar"); } },
+      { id: "fps", title: "FPS", side: this.meter.hidden ? "Mati" : "Nyala", about: "Berapa gambar per detik di HP ini.", pick: () => { this.meter.hidden = !this.meter.hidden; this.sistemPage("fps"); } },
       { id: "ulang", title: "Ulang stage", about: "Mulai lagi dari awal. Kemajuan di stage ini hilang.", pick: () => this.#confirmRestart() },
     ], { start });
   }

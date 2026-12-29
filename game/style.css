@@ -56,6 +56,8 @@ button {
 #hud button, #battle button, #menu button, #screen button { pointer-events: auto; }
 #status { position: fixed; left: 50%; bottom: 13vh; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 14px 24px; background: var(--aspal); text-align: center; text-wrap: balance; }
 #status:empty { display: none; }
+/* Angka FPS, dinyalakan lewat menu Sistem */
+#meter { position: fixed; left: 50%; top: 0; translate: -50% 0; padding: 0.3em 1em 0.2em; background: rgb(13 18 38 / 0.86); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* Nama pembuat di pojok, selama layar judul dan layar tamat */
 #author { display: none; position: fixed; right: var(--kanan); bottom: var(--bawah); padding: 0.4em 1.2em 0.3em; background: rgb(13 18 38 / 0.86); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); font-size: clamp(14px, 2.4vmin, 20px); pointer-events: none; }
 :is(#opening, #screen[data-kind="clear"]:not([hidden])) ~ #author { display: block; }
@@ -419,8 +421,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0.22em 0.45em 0.1em; bac
   #menu:is([data-page="monster"], [data-page="sistem"]) .choices { grid-auto-flow: column; }
   #menu:is([data-page="monster"], [data-page="sistem"]) .slab { width: auto; translate: none; transform-origin: 50% 100%; }
   #menu[data-page="sistem"] .slab:not(.back) { width: auto; }
-  #menu[data-page="sistem"] .slab { column-gap: 9px; padding-inline: clamp(21px, 3vw, 26px); white-space: nowrap; } /* empat tombol harus muat sebaris */
+  #menu[data-page="sistem"] .slab { column-gap: 8px; padding-inline: clamp(14px, 2.400vw, 26px); white-space: nowrap; } /* lima tombol harus muat sebaris */
   #menu[data-page="sistem"] .slab b { font-size: clamp(19px, 2.900vw, 25px); }
+  #menu[data-page="sistem"] .slab span { font-size: clamp(14px, 2.100vw, 17px); }
   .guide { width: min(540px, calc(100vw - 220px)); }
   /* Daftar perintah dan papan monster ikut mengecil, supaya Hossei dan lawannya tidak tertutup */
   #battle .deck { gap: 6px; }

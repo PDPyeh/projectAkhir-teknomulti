@@ -1,5 +1,6 @@
-// Ubah kumpulan array jadi p5.Geometry.
+// Bentuk p5 untuk yang tembus pandang: pendar, bayangan, dan efek. Yang padat ada di solids.js.
 import { seeded } from "./math.js";
+import { BLOBS, CHANNELS, DOTS } from "./shaders.js";
 
 /** Atribut buatan sendiri dikirim per potong, karena p5 menyebarnya jadi argumen fungsi. */
 function attach(geometry, name, values, size) {
@@ -7,54 +8,42 @@ function attach(geometry, name, values, size) {
   for (let i = 0; i < values.length; i += step) geometry.vertexProperty(name, values.slice(i, i + step), size);
 }
 
-export function toGeometry(mesh) {
-  const geometry = new window.p5.Geometry();
-  const points = (values) => Array.from({ length: values.length / 3 }, (_, i) => ({ x: values[i * 3], y: values[i * 3 + 1], z: values[i * 3 + 2] }));
-  geometry.vertices = points(mesh.position);
-  geometry.vertexNormals = points(mesh.normal);
-  geometry.vertexColors = mesh.color;
-  for (let i = 0; i < mesh.index.length; i += 3) geometry.faces.push(mesh.index.slice(i, i + 3));
-  attach(geometry, "aGlow", mesh.glow, 2);
-  if (mesh.joints.length) {
-    attach(geometry, "aJoints", mesh.joints, 4);
-    attach(geometry, "aWeights", mesh.weights, 4);
-  }
-  return geometry;
-}
-
-/** Pindahkan titik bentuk yang sudah ada; p5 mengirimnya ulang ke GPU di gambar berikutnya. */
-export function movePoints(geometry, position) {
-  geometry.vertices.forEach((point, i) => { [point.x, point.y, point.z] = position.subarray(i * 3, i * 3 + 3); });
-  geometry.dirtyFlags.vertices = true;
-}
-
-/** Satu segi empat per pendar, dan satu lagi untuk lampu yang punya sorot ke tanah. */
-export function glowGeometry(lamps) {
-  const geometry = new window.p5.Geometry();
-  const corners = [], tints = [];
-  const quad = (at, tint, shape, uv) => {
+/**
+ * Semua pendar jadi satu bentuk: satu segi empat per lampu, satu lagi untuk yang punya sorot ke tanah, dan DOTS untuk yang berpindah.
+ * Kanalnya: 0 lampu tetap, 1 lampu rusak, lalu satu untuk tiap lampu milik benda, urut seperti di `lamps`.
+ */
+export function haloGeometry(lamps) {
+  const geometry = new window.p5.Geometry(), corners = [], tints = [];
+  let next = 2;
+  const quad = ([x, y, z], tint, shape, uv) => {
     const start = geometry.vertices.length;
     for (const [u, v] of uv) {
-      geometry.vertices.push({ x: at[0], y: at[1], z: at[2] });
+      geometry.vertices.push({ x, y, z });
       corners.push(u, v, ...shape);
       tints.push(...tint);
     }
     geometry.faces.push([start, start + 1, start + 2], [start, start + 2, start + 3]);
   };
-  for (const { at, color, power, halo, beam = 0, flicker = false, channel = flicker ? 1 : 0 } of lamps) {
-    const tint = [...color.map((value) => value * power), channel];
-    if (halo) quad(at, tint, [halo, 0], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+  const ball = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const { at, color, power, halo, beam = 0, flicker = false, of } of lamps) {
+    const tint = [...color.map((value) => value * power), of ? next++ : Number(flicker)];
+    if (halo) quad(at, tint, [halo, 0], ball);
     if (beam) quad(at, tint, [1.5, beam], [[-1, 0], [1, 0], [1, 1], [-1, 1]]);
   }
+  if (next > CHANNELS) throw new Error(`Stage ini punya ${next - 2} lampu milik benda, batasnya ${CHANNELS - 2}.`);
+  for (let i = 1; i <= DOTS; i++) quad([0, 0, 0], [0, 0, 0, -i], [1, 0], ball);
   attach(geometry, "aCorner", corners, 4);
   attach(geometry, "aTint", tints, 4);
   return geometry;
 }
 
+/** Bayangan bulat di tanah, BLOBS buah; y titiknya = bayangan ke berapa. */
 export function shadowGeometry() {
   const geometry = new window.p5.Geometry();
-  geometry.vertices = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, z]) => ({ x, y: 0, z }));
-  geometry.faces = [[0, 1, 2], [0, 2, 3]];
+  for (let y = 0; y < BLOBS; y++) {
+    geometry.vertices.push(...[[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, z]) => ({ x, y, z })));
+    geometry.faces.push([y * 4, y * 4 + 1, y * 4 + 2], [y * 4, y * 4 + 2, y * 4 + 3]);
+  }
   return geometry;
 }
 

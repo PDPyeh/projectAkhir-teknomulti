@@ -59,7 +59,7 @@ export class Hud {
     this.map.draw(hero);
     const foe = foes.find(({ mood, beaten }) => mood === "alert" && !beaten);
     const at = foe && renderer.project([foe.actor.at[0], foe.actor.model.box.max[1] + 0.35, foe.actor.at[2]]);
-    this.alert.hidden = !at;
+    if (this.alert.hidden === Boolean(at)) this.alert.hidden = !at; // menulis nilai yang sama pun membuat browser menghitung ulang gayanya
     if (at) this.alert.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
   }
 

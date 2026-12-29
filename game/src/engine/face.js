@@ -18,7 +18,7 @@ export class Face {
   constructor({ mesh, shapes }, faces) {
     this.faces = faces;
     this.rest = mesh.position;
-    this.mesh = { ...mesh, position: Float32Array.from(mesh.position) }; // salinan sendiri, karena titiknya bergerak
+    this.mesh = { ...mesh, position: Float32Array.from(mesh.position), moved: false }; // salinan sendiri, karena titiknya bergerak
     this.shapes = Object.entries(shapes).map(([name, shift]) => ({ name, shift, spots: Uint16Array.from(shift.keys()).filter((i) => shift[i]) }));
     this.weights = Object.fromEntries(this.shapes.map(({ name }) => [name, 0])); // tanpa kedipan dan lirikan
     this.drawn = {};
@@ -28,7 +28,6 @@ export class Face {
     this.clock = 0;
     this.nextBlink = between(1, 3);
     this.nextGlance = 0;
-    this.moved = false;
     this.show("calm", true);
   }
 
@@ -87,6 +86,6 @@ export class Face {
       if (weight > 0.001) for (const i of spots) position[i] += shift[i] * weight;
     }
     this.drawn = now;
-    this.moved = true;
+    this.mesh.moved = true;
   }
 }

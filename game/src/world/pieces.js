@@ -7,6 +7,7 @@ const LAMP = 11;                  // angka per lampu di extras: x y z, r g b, ja
 const UNLIT = -1;                 // kanal cahaya khusus langit: tidak kena lampu dan kabut
 const LOW = 0.30, HIGH = 1.50;    // bagian mesh setinggi ini menghalangi jalan
 const GAP = 0.25;                 // bagian yang lebih rapat dari ini dianggap satu benda padat
+const RINGS = [0, 8, 18, 30, 45, 64, 90]; // jari-jari cincin tanah sampai cakrawala; kabutnya dihitung per titik
 
 /** Semua potongan di kit_kota.glb; mesh, lampu, dan tapaknya dihitung saat pertama dipakai. */
 export class Kit {
@@ -160,8 +161,8 @@ export function buildSky({ top, horizon, ground, moon }) {
       add([point(b, bands[band]), point(a, bands[band]), point(a, bands[band + 1]), point(b, bands[band + 1])],
         [tints[band], tints[band], tints[band + 1], tints[band + 1]]);
     }
-    const edge = (turn) => [Math.sin(turn) * radius, -0.06, Math.cos(turn) * radius];
-    add([[0, -0.06, 0], edge(a), edge(b)], [colors.ground, colors.ground, colors.ground], 0, floor);
+    const spot = (turn, far) => [Math.sin(turn) * far, -0.06, Math.cos(turn) * far];
+    RINGS.slice(1).forEach((far, i) => add([spot(a, RINGS[i]), spot(a, far), spot(b, far), spot(b, RINGS[i])], Array(4).fill(colors.ground), 0, floor));
   }
 
   const random = seeded(7); // bintang tetap di tempat yang sama tiap kali dibuka

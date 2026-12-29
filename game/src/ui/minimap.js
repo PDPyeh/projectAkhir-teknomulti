@@ -5,6 +5,7 @@ import { el } from "./dom.js";
 const SCALE = 4;       // piksel gambar peta per meter
 const VIEW = 40;       // lebar yang terlihat, dalam meter
 const SIGHT = 15;
+const PAUSE = 45;      // milidetik antar gambar peta; lebih sering dari ini gerakannya tidak kelihatan bedanya
 const COLORS = { road: "#46506f", walk: "#8a93ad", out: "#2c3450" };
 const DOTS = { kedip: "#74f0bf", tiang: "#ffb53a", simpang: "#ff5a40" };
 
@@ -12,6 +13,9 @@ export class Minimap {
   constructor() {
     this.canvas = el("canvas.map", { aria: { role: "img", label: "Peta sekitar" } });
     this.pen = this.canvas.getContext("2d");
+    this.side = 0;
+    this.drawn = 0;
+    new ResizeObserver(([{ contentRect }]) => { this.side = contentRect.width; }).observe(this.canvas);
   }
 
   open(stage) {
@@ -46,8 +50,9 @@ export class Minimap {
   }
 
   draw(hero) {
-    const { pen, canvas, stage } = this, side = canvas.clientWidth;
-    if (!side) return;
+    const { pen, canvas, stage, side } = this, now = performance.now();
+    if (!side || now - this.drawn < PAUSE) return;
+    this.drawn = now;
     this.#reveal(hero.at);
     const sharp = Math.min(devicePixelRatio, 2), size = Math.round(side * sharp);
     if (canvas.width !== size) canvas.width = canvas.height = size;
