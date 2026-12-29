@@ -1,5 +1,6 @@
 // Peralihan antaradegan: gambar terakhir dibekukan, lalu dikelupas garis zebra atau lingkaran sementara adegan baru sudah jalan di bawahnya.
 // Kanvasnya juga menutupi layar sejak halaman dibuka, jadi peralihan pertama mengelupas gelapnya layar pembuka.
+import { sound } from "../engine/sound.js";
 import { calm } from "./dom.js";
 
 const NIGHT = "#0d1226";
@@ -26,6 +27,7 @@ export class Wipe {
       this.clear();
       return;
     }
+    sound.play("wipe", { rate: 0.6 / seconds });
     await new Promise((done) => { this.job = { shape, seconds, paint, spent: 0, done }; });
   }
 

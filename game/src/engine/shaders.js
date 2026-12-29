@@ -96,7 +96,9 @@ void main() {
   if (uPoster > 0.0) shade = mix(shade, poster(normal), uPoster);
   shade = mix(shade, uWash.rgb * (0.30 + 1.25 * dot(shade, vec3(0.35, 0.50, 0.15))), uWash.a);
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  color = vec4(shade + grain / 200.0, 1.0);
+  // Alfa = kadar nyala untuk Bloom, makin jauh makin tertelan kabut (kecuali langit)
+  float shine = (vGlow * 0.7 + uFlash * 0.1) * exp(-far * uFog * (1.0 - vSky));
+  color = vec4(shade + grain / 200.0, min(shine, 1.0));
 }`;
 
 // Pendar lampu (tinggi 0) atau sorot ke tanah (tinggi > 0), selalu menghadap kamera
@@ -194,7 +196,7 @@ out vec4 color;
 
 void main() {
   float shape = smoothstep(1.0, 0.55, abs(vCorner.x) + abs(vCorner.y));
-  color = vec4(mix(uHueA, uHueB, vLife) * shape * uPower * (1.0 - vLife * vLife), 0.0);
+  color = vec4(mix(uHueA, uHueB, vLife) * shape * uPower * (1.0 - vLife * vLife), shape * (1.0 - vLife) * 0.45);
 }`;
 
 // Petir: pita bergerigi dari uFrom ke uAim, bentuknya berganti tiap uSpawn.x berubah
@@ -234,7 +236,7 @@ out vec4 color;
 
 void main() {
   float core = 1.0 - abs(vCorner.y);
-  color = vec4((uHueB * core + uHueA * smoothstep(0.55, 0.9, core)) * uPower / (1.0 + vLife), 0.0);
+  color = vec4((uHueB * core + uHueA * smoothstep(0.55, 0.9, core)) * uPower, core * 0.5) / (1.0 + vLife);
 }`;
 
 // Tebasan (busur) dan gelombang (cincin di tanah); aPosition: x sepanjang busur 0-1, y dari dalam ke luar 0-1
@@ -265,7 +267,7 @@ void main() {
     float taper = sin(clamp(vCorner.x, 0.0, 1.0) * 3.1416);
     shape = step(0.0, behind) * exp(-behind * 1.8) * smoothstep(1.0 - 0.95 * taper, 1.0, vCorner.y) * smoothstep(1.0, 0.94, vCorner.y);
   }
-  color = vec4(mix(uHueB, uHueA, pow(vCorner.y, 3.0)) * shape * uPower, 0.0);
+  color = vec4(mix(uHueB, uHueA, pow(vCorner.y, 3.0)) * shape * uPower, shape * 0.4);
 }`;
 
 export const createShaders = (p) => ({

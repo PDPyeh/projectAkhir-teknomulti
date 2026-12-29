@@ -141,13 +141,13 @@ export function buildSky({ top, horizon, ground, moon }) {
   const point = (turn, height, r = radius) => [Math.sin(turn) * Math.cos(height) * r, Math.sin(height) * r, Math.cos(turn) * Math.cos(height) * r];
   const colors = { top: linear(top), horizon: linear(horizon), ground: linear(ground), moon: linear(moon.color) };
   const blend = (t) => colors.horizon.map((value, i) => value + (colors.top[i] - value) * t);
-  const add = (corners, tints, channel = UNLIT, mesh = dome) => {
+  const add = (corners, tints, channel = UNLIT, mesh = dome, glow = 0) => {
     const start = mesh.position.length / 3;
     corners.forEach((corner, i) => {
       mesh.position.push(...corner);
       mesh.normal.push(0, 1, 0);
       mesh.color.push(...tints[i], 1);
-      mesh.glow.push(0, channel);
+      mesh.glow.push(glow, channel);
     });
     for (let i = 2; i < corners.length; i++) mesh.index.push(start, start + i - 1, start + i);
   };
@@ -172,6 +172,6 @@ export function buildSky({ top, horizon, ground, moon }) {
   }
   const disc = Array.from({ length: 14 }, (_, i) => i / 14 * Math.PI * 2);
   const [turn, height] = [radians(moon.turn), radians(moon.height)];
-  add(disc.map((a) => point(turn - Math.cos(a) * moon.size / Math.cos(height), height + Math.sin(a) * moon.size, radius * 0.97)), disc.map(() => colors.moon));
+  add(disc.map((a) => point(turn - Math.cos(a) * moon.size / Math.cos(height), height + Math.sin(a) * moon.size, radius * 0.97)), disc.map(() => colors.moon), UNLIT, dome, 1);
   return { dome, floor };
 }

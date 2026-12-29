@@ -1,6 +1,6 @@
 // Tampilan saat berkeliling: HP, peta, lampu gerbang, tombol tebas, pesan singkat, dan papan tutorial.
 import { bulbRow } from "./bulb.js";
-import { el, replay } from "./dom.js";
+import { el, replay, tap } from "./dom.js";
 import { Minimap } from "./minimap.js";
 import { createVitals } from "./vitals.js";
 
@@ -18,12 +18,12 @@ export class Hud {
     this.title = el("h2");
     this.note = el("p.note", { aria: { role: "status" } });
     this.alert = el("div.alert", { hidden: true, text: "!", aria: { hidden: "true" } });
-    this.act = el("button.act", { hidden: true, onclick: on.act });
-    this.attack = el("button.attack", { text: "Tebas", onclick: on.attack });
-    this.guide = el("div.guide", { aria: { role: "status" } }, [el("h2"), el("p"), el("button", { onclick: on.skip })]);
+    this.act = el("button.act", { hidden: true, ...tap(on.act) });
+    this.attack = el("button.attack", { text: "Tebas", ...tap(on.attack) });
+    this.guide = el("div.guide", { aria: { role: "status" } }, [el("h2"), el("p"), el("button", tap(on.skip))]);
     this.node.append(
       this.vitals.node,
-      el("div.corner", {}, [this.map.canvas, el("div.goal", {}, [this.title, this.bulbs.node]), el("button.open", { text: "Menu", onclick: on.menu })]),
+      el("div.corner", {}, [this.map.canvas, el("div.goal", {}, [this.title, this.bulbs.node]), el("button.open", { text: "Menu", ...tap(on.menu) })]),
       this.note, this.act, this.attack, this.alert, el("i.swipe"), this.guide,
     );
   }

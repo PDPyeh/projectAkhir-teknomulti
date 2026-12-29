@@ -1,5 +1,6 @@
 // Efek: percikan, petir, tebasan, gelombang, dan kilatan cahaya. Di sini hanya angkanya; geraknya dihitung shader.
 import { linear, mix } from "../engine/math.js";
+import { sound } from "../engine/sound.js";
 
 const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const HUES = {
@@ -76,6 +77,7 @@ export class Effects {
   }
 
   fire([x, y, z]) {
+    sound.play("fire");
     this.burst([x, y + 0.7, z], "api", { speed: 5.5, spread: 0.85, gravity: -3, drag: 3.2, size: [0.20, 0.02], life: 0.75, delay: 0.12, radius: 0.35, power: 1.1 });
     this.burst([x, y + 0.4, z], "api", { aim: [0, 1, 0], speed: 6.5, spread: 0.3, gravity: 1, drag: 1.6, size: [0.05, 0.01], streak: 0.05, life: 1.1, delay: 0.25, radius: 0.5, part: 0.7, power: 1.3 });
     this.light([x, y + 1.1, z], "api", { power: 7, reach: 9, size: 3.2, life: 0.8 });
@@ -83,6 +85,7 @@ export class Effects {
   }
 
   thunder([x, y, z]) {
+    sound.play("thunder");
     this.bolt([x + 1.2, y + 8, z - 0.6], [x, y + 0.6, z], "setrum", { width: 0.13, loose: 0.38, life: 0.34 });
     this.bolt([x - 1.6, y + 8, z + 0.4], [x, y + 0.9, z], "setrum", { width: 0.06, loose: 0.5, life: 0.26 });
     this.sparks([x, y + 0.9, z], "setrum", [0, 1, 0], 1.1);
@@ -91,6 +94,7 @@ export class Effects {
   }
 
   rain([x, y, z]) {
+    sound.play("rain");
     for (let i = 0; i < 3; i++) {
       this.burst([x + (i - 1) * 0.5, y + 6.5, z + (i % 2) * 0.5], "hujan", { aim: [0.04, -1, 0.02], speed: 26, spread: 0.02, gravity: 10, drag: 0.6, size: [0.022, 0.022], streak: 0.035, life: 0.5, delay: 0.55, radius: 1.2, power: 0.9 });
     }
@@ -106,12 +110,14 @@ export class Effects {
   }
 
   slam([x, y, z], hue) {
+    sound.play("slam");
     this.ring([x, y, z], hue, { size: 3.6, life: 0.45 });
     this.burst([x, y + 0.1, z], "debu", { aim: [0, 0.4, 0], speed: 5, spread: 0.75, gravity: 5, drag: 3.5, size: [0.16, 0.05], life: 0.6, radius: 0.5, power: 0.7 });
   }
 
   /** Monster buyar jadi serpihan cahaya yang naik. */
   scatter([x, y, z], hue, height = 1.2) {
+    sound.play("scatter");
     this.burst([x, y + height * 0.6, z], hue, { speed: 3.2, spread: 0.9, gravity: -2.4, drag: 1.8, size: [0.13, 0.01], life: 1.5, delay: 0.35, radius: height * 0.45, power: 1.2 });
     this.burst([x, y + height * 0.5, z], "marka", { speed: 6, spread: 1, gravity: 3, drag: 3, size: [0.04, 0.01], streak: 0.05, life: 0.7, radius: 0.3, part: 0.6 });
     this.light([x, y + height * 0.7, z], hue, { power: 8, reach: 10, size: 3.4, life: 1.2 });

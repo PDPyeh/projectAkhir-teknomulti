@@ -1,6 +1,7 @@
 // Jelajah kota: Hossei jalan dan lari, kamera di belakangnya, monster berpatroli lalu mengejar, dan barang yang bisa dipungut.
 import { tall } from "../engine/camera.js";
 import { approach, clamp, flatDistance, heading, mix, radians, settle, smooth, turnBetween } from "../engine/math.js";
+import { sound } from "../engine/sound.js";
 
 const PUSH = { least: 0.12, run: 0.6, walk: 0.5 }; // dorongan joystick: mulai bergerak, mulai lari, dan kembali jalan
 const PACE = { Walk: [1.0, 1.9], Run: [3.4, 4.5] }; // meter per detik, dari dorongan paling pelan sampai penuh
@@ -115,6 +116,7 @@ export class Explore {
     if (near && flatDistance(near.actor.at, hero.at) < SWING.reach + 1.2) hero.face(near.actor); // bantu bidik
     const { impact, end } = hero.play("Slash", 0.12);
     hero.rate = 1.5;
+    sound.play("swing", { after: 0.17 }); // desirnya memuncak saat bilahnya di depan
     const busy = this.busy = { gone: 0 };
     impact.then(() => {
       if (!this.busy) return;
@@ -122,6 +124,7 @@ export class Explore {
       const foe = this.stage.foes.find((foe) => !foe.beaten && this.#canHit(foe));
       if (foe?.asleep) {
         effects.sparks([foe.actor.at[0], 1, foe.actor.at[2]], "marka", [0, 1, 0], 0.7);
+        sound.play("resist");
         hero.feel("worried", 1.8);
         this.on.asleep(foe);
       } else if (foe) {

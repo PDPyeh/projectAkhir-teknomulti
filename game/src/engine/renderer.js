@@ -1,4 +1,5 @@
 // Juru gambar: satu kanvas p5 untuk permainan dan penampil aset. Isinya ditentukan `scene`, sudut pandangnya `view`.
+import { Bloom } from "./bloom.js";
 import { burstGeometry, glowGeometry, movePoints, ribbonGeometry, shadowGeometry, toGeometry } from "./geometry.js";
 import { clamp, linear, radians } from "./math.js";
 import { LAMPS, createShaders } from "./shaders.js";
@@ -43,12 +44,16 @@ export class Renderer {
   #setup(p, label) {
     this.sharp = Math.min(devicePixelRatio, 2);
     p.pixelDensity(this.sharp);
-    this.canvas = p.createCanvas(innerWidth, innerHeight, p.WEBGL).elt;
+    p.createCanvas(1, 1, p.WEBGL);
+    p.setAttributes({ preserveDrawingBuffer: false, stencil: false }); // hemat satu salinan layar penuh tiap gambar; p5 mengganti kanvasnya di sini
+    p.resizeCanvas(innerWidth, innerHeight);
+    this.canvas = p.canvas;
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute("role", "img");
     this.canvas.setAttribute("aria-label", label);
     this.gl = p.drawingContext;
     this.#ownBlending();
+    this.bloom = new Bloom(this.gl, this.glassy);
     this.shaders = createShaders(p);
     this.camera = p.createCamera();
     p.setCamera(this.camera);
@@ -134,7 +139,7 @@ export class Renderer {
 
     p.background(0);
     p.scale(1, -1, 1); // Y ke atas, seperti Blender dan glTF
-    const actors = scene.actors.filter((actor) => actor.visible), props = scene.props.filter((prop) => prop.visible && this.#sees(prop.at, prop.reach ?? 4));
+    const actors = scene.actors.filter((actor) => actor.visible && this.#sees(actor.at, 5)), props = scene.props.filter((prop) => prop.visible && this.#sees(prop.at, prop.reach ?? 4));
     const glows = [...actors.flatMap(glowsOf), ...scene.effects.flatMap((effect) => effect.glow?.() ?? [])].sort((a, b) => b.power - a.power);
     this.own = glows.filter(({ reach }) => reach).slice(0, OWN_LAMPS);
     for (const shader of [shaders.skinned, shaders.still]) this.#air(shader);
@@ -161,10 +166,11 @@ export class Renderer {
 
     gl.disable(gl.CULL_FACE);
     this.glassy(true); // mulai dari sini yang tembus pandang: bayangan, pendar, efek
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); // bayangan tidak mengubah tanda nyala untuk Bloom
     this.#drawShadows(p, actors);
     this.#drawGlows(p, glows, props);
     if (scene.effects.length) this.#drawEffects(p, scene.effects);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.bloom.draw();
     this.glassy(false);
     this.drawn();
   }
@@ -348,12 +354,13 @@ export class Renderer {
     }
   }
 
-  /** Turunkan resolusi kalau HP tidak kuat, daripada gambarnya patah-patah. Di balik blur, resolusi kecil sudah cukup. */
+  /** Turunkan resolusi kalau HP tidak kuat, daripada gambarnya patah-patah; bloom dilepas sebelum gambarnya jadi kasar. Di balik blur, resolusi kecil sudah cukup. */
   #keepSmooth(p, dt) {
     this.slow = this.blurred ? 0 : clamp(this.slow + (dt > 1 / 40 ? dt : -dt / 2), 0, 2);
     if (this.slow >= 1.5 && this.sharp > 0.75) {
       this.slow = 0;
-      this.sharp = Math.max(0.75, this.sharp - 0.25);
+      if (this.sharp <= 1 && this.bloom.on) this.bloom.on = false;
+      else this.sharp = Math.max(0.75, this.sharp - 0.25);
     }
     const density = this.blurred ? 0.5 : this.sharp;
     if (p.pixelDensity() !== density) p.pixelDensity(density);

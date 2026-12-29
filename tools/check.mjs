@@ -1,4 +1,4 @@
-// Cocokkan data JSON dengan isi GLB, dan pastikan tiap stage bisa ditamatkan. Jalankan setelah mengubah data atau model: npm run check
+// Cocokkan data JSON dengan isi GLB, pastikan tiap stage bisa ditamatkan, dan tiap bunyi yang dipanggil ada. Jalankan setelah mengubah data, model, atau suara: npm run check
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,13 +39,14 @@ for (const [id, { side, model: path, clips = {}, holds = {}, glows = [], shadow,
   expect(model.joints.length <= JOINTS, `${id}: ${model.joints.length} tulang, batasnya ${JOINTS}`);
   expect(model.parents.every((parent, i) => parent < i), `${id}: urutan tulang harus induk dulu`);
   expect("Idle" in clips && "Idle" in model.clips, `${id}: butuh klip Idle`);
-  for (const [clip, { label, impact = 0, face = [], loop, hold, speed, loopFrom = 0 }] of Object.entries(clips)) {
+  for (const [clip, { label, impact = 0, face = [], loop, hold, speed, steps = [], loopFrom = 0 }] of Object.entries(clips)) {
     expect(label, `${id}: klip "${clip}" belum punya label`);
     expect(clip in model.clips, `${id}: klip "${clip}" tidak ada di ${path}`);
     if (!(clip in model.clips)) continue;
     const { duration } = model.clips[clip];
     expect(impact <= duration, `${id}: impact "${clip}" lebih lama dari klipnya`);
     expect(!speed || loop, `${id}: klip "${clip}" punya speed, jadi harus loop`);
+    expect(steps.every((at) => at >= 0 && at < 1), `${id}: steps "${clip}" adalah bagian klip, dari 0 sampai sebelum 1`);
     expect(!loopFrom || (hold && loopFrom < duration), `${id}: loopFrom "${clip}" hanya untuk klip hold, dan harus di dalam klipnya`);
     expect(!(loop || loopFrom) || apart(model, clip, loopFrom, duration) < SEAM, `${id}: klip "${clip}" tersentak saat berulang, awal dan akhirnya belum sama`);
     for (const [i, [start, name]] of face.entries()) {
@@ -114,6 +115,15 @@ for (const name of await readdir(join(GAME, "data/stages"))) {
     expect(reach(gate.exit), `${name}: jalan keluar tetap tertutup setelah gerbang dibuka`);
   } catch (error) {
     problems.push(`${name}: ${error.message}`);
+  }
+}
+
+const sounds = await json("audio/sounds.json");
+for (const name of await readdir(join(GAME, "src"), { recursive: true })) {
+  if (!name.endsWith(".js")) continue;
+  const code = await readFile(join(GAME, "src", name), "utf8");
+  for (const [, kind, first] of code.matchAll(/sound\.(play|music)\(([^,)]*)/g)) { // semua teks di argumen pertama, kecuali yang cuma dibandingkan
+    for (const [, id] of first.matchAll(/(?<!=== )"(\w+)"/g)) expect(id in sounds[kind === "play" ? "effects" : "music"], `${name}: bunyi "${id}" tidak ada di audio/sounds.json`);
   }
 }
 

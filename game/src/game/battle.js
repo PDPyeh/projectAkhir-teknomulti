@@ -1,6 +1,7 @@
 // Memperagakan satu pertarungan: catatan dari Duel diterjemahkan jadi gerak, kamera, efek, dan tulisan.
 import { glide, sweep, tall } from "../engine/camera.js";
 import { flatDistance, heading, mix } from "../engine/math.js";
+import { sound } from "../engine/sound.js";
 import { flickerOn } from "./effects.js";
 import { Duel, gainExp, isGasping } from "./rules.js";
 
@@ -125,6 +126,7 @@ export class Battle {
       else hero.feel("shock", 4); // terlihat saat monster maju duluan
       ui.band(mine ? "Sergap!" : "Disergap!", mine ? "again" : "danger", clock, 0.8);
       if (mine) this.#pop(foe, duel.ambush, "plain");
+      sound.play(mine ? "hit" : "seen");
     }
     hero.play("Idle", 0);
     if (this.lesson) await this.#teach();
@@ -173,6 +175,7 @@ export class Battle {
     const { duel, foe, ui } = this, { sign } = duel;
     const clip = sign?.clip ?? "Idle";
     if (foe.clip !== clip) foe.play(clip, 0.3);
+    if (sign) sound.play(sign.light === undefined || sign.light === 1 ? "warn" : "lamp");
     ui.sign(sign);
   }
 
@@ -215,6 +218,7 @@ export class Battle {
     await clock.wait(0.43); // pedangnya sudah diangkat selagi langkah terakhirnya masih meluncur
     const { impact } = hero.play("Slash", 0.14, 0.09);
     hero.rate = 1.15;
+    sound.play("swing", { after: 0.19 });
     director.go(this.#closeUp(hero, { yaw: -36, pitch: -7, roll: 3, zoom: 0.92, at: 1.2, fov: 46 }), 0.3);
     await clock.wait(0.25);
     // Badannya berputar saat menebas dan kepalanya ikut terbawa; dari sisi ini wajahnya menoleh ke kamera
@@ -239,6 +243,7 @@ export class Battle {
     const { impact } = hero.play("Skill", 0.15);
     hero.rate = 1.3;
     effects.warmth(hero.at, element);
+    sound.play("charge", { after: 0.2 });
     clock.tween(0.5, (t) => { renderer.dim = 1 - 0.8 * t; }); // kota meredup, cahayanya tersedot ke pedang
     await clock.wait(0.46);
     // Matanya terbuka dan menyala; dari sisi ini lengannya tidak menutupi wajah
@@ -262,6 +267,7 @@ export class Battle {
     const { impact } = hero.play("Use", 0.15);
     await impact;
     effects.warmth(hero.at);
+    sound.play("heal");
     if (heal.hp) this.#pop(hero, `+${heal.hp}`, "heal");
     if (heal.bara) this.#pop(hero, `+${heal.bara}`, "bara");
     ui.refresh(duel);
@@ -280,6 +286,7 @@ export class Battle {
     const [x, , z] = foe.at;
     for (let i = 0; i < 3; i++) {
       effects.sparks([x + (i - 1) * 0.35, 0.7 + i * 0.35, z + 0.2], i % 2 ? "setrum" : "api", [0, 1, 0], 1.2);
+      sound.play("hit", { rate: 1.4 + i * 0.2 });
       this.director.shake(0.3);
       await clock.wait(0.09);
     }
@@ -292,6 +299,7 @@ export class Battle {
     const { hero, director, effects, clock, ui, duel } = this;
     hero.rest = "Guard"; // sampai giliran monster habis
     hero.play("Guard", 0.2);
+    sound.play("guard");
     director.go(this.#closeUp(hero, { yaw: -30, pitch: -7, roll: -4, zoom: 1.05 }), 0.35);
     effects.ring(hero.at, "bara", { size: 1.6 });
     if (heal.bara) this.#pop(hero, `+${heal.bara}`, "bara");
@@ -309,6 +317,7 @@ export class Battle {
     await hero.moveTo([mix(hero.at[0], away[0], 0.4), mix(hero.at[2], away[1], 0.4)], 0.35, { start: 0.5, stop: 0.2 });
     hero.play("Hit", 0.08);
     hero.feel("shock", 0.9);
+    sound.play("refuse");
     await ui.band("Gagal kabur!", "danger", clock, 0.8);
   }
 
@@ -329,11 +338,13 @@ export class Battle {
       hero.put(spot, heading(spot, foe.at));
       hero.play("Slash", 0, 0.3);
       hero.rate = 1.8;
+      sound.play("swing", { rate: 1.6 });
       director.cut(() => ({ at: [foe.at[0], chest * 0.8, foe.at[2]], size: tall() ? [2.3, 2.6] : [3.9, 2.2], yaw: deg(axis) + yaw, pitch: 6, roll, fov: 50 }));
       await clock.wait(0.09);
       effects.slash(hero, { roll: lean, pitch: 0, height: chest * 0.75, size: 2.0, power: 2.4 });
       effects.sparks([foe.at[0], chest * 0.7, foe.at[2]], "bara", [Math.sin(angle), 0.6, Math.cos(angle)], 1.3);
       foe.flash = 1;
+      sound.play("hit");
       director.shake(0.35);
       await clock.wait(0.13);
     }
@@ -345,6 +356,7 @@ export class Battle {
     renderer.wash = [1.0, 0.66, 0.36, 1];
     effects.list.length = 0;
     director.cut(() => ({ at: [mix(hero.at[0], foe.at[0], 0.25), 1.05, mix(hero.at[2], foe.at[2], 0.25)], size: tall() ? [1.9, 2.6] : [4.2, 2.1], yaw: deg(axis) + 180 - 14, pitch: -7, roll: -9, fov: 46 }));
+    sound.play("finish", { hush: 1.6 });
     await ui.band("Nyala Penuh", "finish", clock, 0.85);
     hero.poster = foe.poster = 0;
     renderer.wash = [0, 0, 0, 0];
@@ -368,6 +380,7 @@ export class Battle {
     director.cut(eyes(14, 0.36));
     director.go(eyes(4, 0.31), 0.9);
     hero.flash = 0.5;
+    sound.play("again", { hush: 0.9 });
     const band = ui.band("Sekali lagi!", "again", clock, 0.8);
     await clock.wait(0.12);
     hero.feel("spark");
@@ -388,6 +401,7 @@ export class Battle {
     const { foe, director, clock, effects, duel, ui, hero } = this, dead = duel.foeHp === 0, kind = hit.crit ? "crit" : hit.grade;
     const big = hit.down || dead, aim = [Math.sin(hero.facing), 0.5, Math.cos(hero.facing)];
     foe.flash = 1;
+    sound.play(big || hit.crit ? "crit" : hit.grade === "resist" ? "resist" : "hit");
     if (dead || hit.down) foe.play("Down", 0.08);
     else if (foe.clip !== "Down") foe.play("Hit", 0.05);
     effects.sparks([foe.at[0], BUILD[foe.id].chest, foe.at[2]], hue, aim, (big ? 1.4 : hit.grade === "resist" ? 0.6 : 1) * strong);
@@ -403,6 +417,7 @@ export class Battle {
   #hurtHero(hit) {
     const { hero, director, clock, effects, duel, ui, foe } = this, aim = [Math.sin(foe.facing), 0.5, Math.cos(foe.facing)];
     const chest = [hero.at[0] - aim[0] * 0.35, 0.9, hero.at[2] - aim[2] * 0.35]; // di bawah wajah, supaya ekspresinya tidak tertutup percikan
+    sound.play(hit.guarded ? "block" : hit.down ? "down" : "hurt");
     if (hit.guarded) {
       effects.sparks(chest, "marka", [-aim[0], 0.6, -aim[2]], 1.1);
       director.shake(0.3);
@@ -433,6 +448,7 @@ export class Battle {
       await clock.wait(0.55);
     }
     if (log.move === "diam") {
+      sound.play("lamp");
       await ui.band("Lampu merah, ia menunggu", "calm", clock, 1.0);
     }
     for (const [i, hit] of log.hits.entries()) {
@@ -448,6 +464,7 @@ export class Battle {
       }
       const { impact } = foe.play(clips[hit.move], 0.08);
       if (!heavy) foe.rate = 1.15;
+      sound.play("swing", { rate: 0.7, after: foe.cast.clips[clips[hit.move]].impact / foe.rate - 0.2 });
       const { blow } = BUILD[this.foeId];
       director.cut(this.#closeUp(hero, { yaw: heavy ? -56 : -44, pitch: heavy ? blow - 2 : 3, roll: heavy ? -11 : 7, zoom: 1.25, fov: 48 }));
       director.go(this.#closeUp(hero, { yaw: heavy ? -32 : -34, pitch: heavy ? blow : 1, roll: heavy ? -5 : 4, zoom: heavy ? 0.92 : 1.05, at: 1.1, fov: 46 }), 0.9);
@@ -482,6 +499,7 @@ export class Battle {
     foe.play(this.rules.foes[this.foeId].signs.diam.clip, 0.08);
     director.cut(this.#closeUp(foe, { yaw: 30, pitch: -14, roll: 12, zoom: 0.75 }));
     ui.band("Tilang!", "danger", clock, 0.7);
+    sound.play("whistle", { hush: 0.6 });
     hero.feel("shock", 4);
     await clock.wait(0.35);
     if (flatDistance(foe.at, hero.at) > 2.6) await this.#rush(foe, hero, 0.22);
@@ -499,6 +517,7 @@ export class Battle {
     const { hero, foe, director, clock, effects, stage, ui, rules, state, axis } = this, { exp } = rules.foes[this.foeId];
     ui.cinema(true);
     ui.sign(null);
+    sound.music(null);
     director.go(this.#closeUp(foe, { yaw: 40, pitch: 16, roll: 6, zoom: 1.5, at: 0.6, fov: 46 }), 0.45);
     await clock.wait(0.4);
     foe.flash = 1.6;
@@ -509,6 +528,9 @@ export class Battle {
     // Lampu jalan di sekitar sarang menyala lagi, satu per satu
     hero.put(this.home.hero, axis);
     hero.play("Win", 0);
+    sound.play("win");
+    sound.play("flicker", { after: 0.2 });
+    sound.music("kota", { after: 6 });
     if (isGasping(rules, state)) hero.feel("relief", 99, 0.6);
     let turn = 0;
     director.frame(() => (tall() ? { bottom: innerHeight * 0.42 } : { right: innerWidth * 0.4 }));
@@ -519,7 +541,10 @@ export class Battle {
     for (const prop of stage.props.filter((prop) => prop.foe === this.foeId)) flickerOn(clock, (value) => { prop.glow[0] = value; }, Math.random() * 0.5);
     await clock.wait(0.5);
     const levels = gainExp(rules, state, exp);
-    if (levels) hero.feel("grin", 99, 0.4);
+    if (levels) {
+      hero.feel("grin", 99, 0.4);
+      sound.play("level", { after: 1.9 }); // di akor terakhir lagu menangnya
+    }
     ui.refresh(this.duel);
     await ui.showResult({ foe: foe.cast, exp, levels, state });
   }
@@ -528,6 +553,8 @@ export class Battle {
     const { hero, foe, director, clock, renderer, ui } = this;
     ui.cinema(true);
     hero.play("Faint", 0.3);
+    sound.music(null);
+    sound.play("lose", { after: 0.3 });
     this.#regroup(foe, this.home.foe); // mundur, supaya Hossei tidak tertutup
     clock.drag(0.4, 0.9);
     director.frame(() => (tall() ? { top: 40, bottom: innerHeight * 0.44 } : { left: innerWidth * 0.36 }));

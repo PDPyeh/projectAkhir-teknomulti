@@ -10,8 +10,8 @@
     "clips": {
       "Idle": { "label": "Siaga", "loop": true, "free": true },
       "Stand": { "label": "Santai", "loop": true, "free": true },
-      "Walk": { "label": "Jalan", "loop": true, "free": true, "speed": 1.2 },
-      "Run": { "label": "Lari", "loop": true, "free": true, "speed": 4.5 },
+      "Walk": { "label": "Jalan", "loop": true, "free": true, "speed": 1.2, "steps": [0.03, 0.53] },
+      "Run": { "label": "Lari", "loop": true, "free": true, "speed": 4.5, "steps": [0.44, 0.94] },
       "Slash": { "label": "Tebas", "impact": 0.47, "face": [[0, "fierce"], [0.3, "shout"], [0.8, "ready"]] },
       "Skill": { "label": "Jurus", "impact": 1.24, "face": [[0, "focus"], [0.66, "charge"], [1.14, "shout"], [1.7, "fierce"]] },
       "Guard": { "label": "Bertahan", "loop": true, "face": [[0, "brace"]] },
@@ -20,7 +20,7 @@
       "Down": { "label": "Tumbang", "hold": true, "loopFrom": 1.8, "face": [[0, "pain"], [0.7, "weary"]] },
       "Rise": { "label": "Bangkit", "face": [[0, "brace"], [0.7, "ready"]] },
       "Faint": { "label": "Pingsan", "hold": true, "loopFrom": 1.5333, "face": [[0, "weary"], [0.35, "faint"]] },
-      "Hop": { "label": "Lompat mundur" },
+      "Hop": { "label": "Lompat mundur", "steps": [0.56] },
       "Win": { "label": "Menang", "hold": true, "loopFrom": 1.5333, "face": [[0, "fierce"], [0.55, "proud"], [1.7, "smile"]] },
       "Use": { "label": "Pakai barang", "impact": 0.8, "face": [[0, "search"], [0.45, "sip"], [1.2, "relief"]] },
       "Float": { "label": "Melayang", "loop": true }
@@ -99,7 +99,7 @@
     "glows": [{ "joint": "Head", "at": [0, 2.54, 0.66], "size": 0.95, "color": "FFB53A", "power": 0.55, "reach": 4 }],
     "clips": {
       "Idle": { "label": "Siaga", "loop": true },
-      "Walk": { "label": "Jalan", "loop": true },
+      "Walk": { "label": "Jalan", "loop": true, "steps": [0, 0.5] },
       "Ready": { "label": "Ancang-ancang", "loop": true },
       "Attack": { "label": "Serang", "impact": 0.63 },
       "Hit": { "label": "Kena" },
@@ -120,7 +120,7 @@
     ],
     "clips": {
       "Idle": { "label": "Siaga", "loop": true },
-      "Walk": { "label": "Jalan", "loop": true },
+      "Walk": { "label": "Jalan", "loop": true, "steps": [0, 0.5] },
       "Green": { "label": "Lampu hijau", "loop": true },
       "Yellow": { "label": "Lampu kuning", "loop": true },
       "Red": { "label": "Lampu merah", "loop": true },

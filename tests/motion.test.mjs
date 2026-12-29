@@ -158,3 +158,14 @@ test("ayunan kain tidak meledak di layar yang tersendat", () => {
     actor.sway.strands.forEach((strand) => { if (strand) assert.ok(apart(strand.base, strand.tip) < strand.length * 1.01); });
   }
 });
+
+test("tiap kaki menapak berbunyi sekali per putaran klip, juga saat klipnya berulang", () => {
+  for (const clip of ["Walk", "Run"]) {
+    const actor = hossei();
+    let treads = 0;
+    actor.tread = () => { treads++; };
+    actor.play(clip, 0);
+    for (let i = 0; i < Math.round(model.clips[clip].duration * 10 / DT); i++) actor.update(DT);
+    assert.equal(treads, 20, clip);
+  }
+});

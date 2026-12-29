@@ -1,4 +1,5 @@
 // Daftar pilihan miring, dipakai di pertarungan dan di menu: bisa disentuh, diarahkan mouse, atau dipilih dengan panah dan Enter.
+import { sound } from "../engine/sound.js";
 import { el, replay } from "./dom.js";
 
 export class Choices {
@@ -22,16 +23,24 @@ export class Choices {
       ]);
       button.addEventListener("click", () => {
         this.#point(button, item);
+        sound.play(why ? "refuse" : "confirm");
         if (!why) pick?.(button);
         else replay(this.hint, "no");
       });
-      button.addEventListener("pointerenter", ({ pointerType }) => { if (pointerType === "mouse") this.#point(button, item); });
+      button.addEventListener("pointerenter", ({ pointerType }) => {
+        if (pointerType !== "mouse" || this.now === button) return;
+        sound.play("pick");
+        this.#point(button, item);
+      });
       button.addEventListener("focus", () => this.#point(button, item));
       return button;
     });
     const others = [];
     if (!items.length && empty) others.push(el("p.empty", { text: empty }));
-    if (back) others.push(el("button.slab.back", { text: backLabel, style: { "--i": items.length }, onclick: ({ currentTarget }) => back(currentTarget) }));
+    if (back) others.push(el("button.slab.back", { text: backLabel, style: { "--i": items.length }, onclick: ({ currentTarget }) => {
+      sound.play("back");
+      back(currentTarget);
+    } }));
     this.list.replaceChildren(...buttons, ...others);
     this.now = null;
     const first = buttons[Math.max(items.findIndex(({ id }) => id === start), 0)];
@@ -65,11 +74,12 @@ export class Choices {
       event.preventDefault();
       const at = buttons.indexOf(document.activeElement);
       buttons[(at + step + buttons.length) % buttons.length].focus();
+      sound.play("pick");
     }
     if ((event.code === "Escape" || event.code === "Backspace") && this.back) {
       event.preventDefault();
       event.stopImmediatePropagation(); // jangan sampai Esc yang sama juga membuka menu
-      this.back(this.list.lastChild);
+      this.list.lastChild.click();
     }
   }
 }

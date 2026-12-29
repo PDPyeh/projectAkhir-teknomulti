@@ -63,6 +63,8 @@ button {
 /* ---------------------------------------------------------------- pembuka: memuat, lalu menunggu sentuhan */
 #opening { position: fixed; inset: 0; overflow: hidden; }
 #opening button { position: absolute; inset: 0; width: 100%; outline: none; }
+#opening .quit { inset: var(--atas) var(--kanan) auto auto; width: auto; padding: 13px 26px 11px; background: rgb(13 18 38 / 0.86); font: 21px/1 var(--judul); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: scale 110ms ease-out; }
+#opening .quit:active { scale: 0.93; }
 #opening .strip { position: absolute; left: -4vw; right: -4vw; bottom: min(13vh, 8vw); display: grid; place-items: center; height: clamp(50px, min(7vw, 14vh), 96px); background: var(--aspal); color: #fff6e6; rotate: -3deg; overflow: hidden; } /* ukurannya mengikuti huruf judul yang dilintasinya */
 #opening .strip i { position: absolute; inset: 0 -46px 0 0; background: linear-gradient(90deg, var(--bara) calc(100% - 46px), var(--lampu)); transform: translateX(-100%); transition: transform 160ms linear; } /* ujung terangnya keluar layar saat penuh */
 #opening .strip b { position: relative; font: 400 clamp(25px, min(3.600vw, 7.200vh), 46px)/1 var(--judul); white-space: nowrap; }
@@ -337,6 +339,10 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0.22em 0.45em 0.1em; bac
 #menu[data-page="root"] .slab b { font-size: clamp(34px, 10vmin, 60px); }
 #menu[data-page="root"] .slab.back { width: min(230px, 40vw); min-height: 42px; font-size: 21px; }
 #menu[data-page="root"] .slab.back.on { background: linear-gradient(107deg, var(--bara) 0 24px, var(--marka) 24.500px); }
+#menu[data-page="root"] :is(.back, [data-id="keluar"]) { grid-area: 6 / 1; } /* sebaris, Keluar di kirinya */
+#menu[data-page="root"] .slab[data-id="keluar"] { width: auto; min-height: 42px; margin-right: calc(min(230px, 40vw) - 22px); color: var(--redup); }
+#menu[data-page="root"] .slab[data-id="keluar"].on { background: linear-gradient(107deg, var(--bara) 0 24px, var(--marka) 24.500px); color: var(--tinta); }
+#menu[data-page="root"] .slab[data-id="keluar"] b { font-size: 21px; }
 #menu .hint { max-width: min(360px, 50vw); padding: 3px 12px; background: rgb(13 18 38 / 0.72); }
 #menu .hint:empty { visibility: hidden; }
 #menu:is([data-page="monster"], [data-page="status"]) .hint { display: none; } /* keterangannya sudah di panel */
@@ -413,7 +419,22 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0.22em 0.45em 0.1em; bac
   #menu:is([data-page="monster"], [data-page="sistem"]) .choices { grid-auto-flow: column; }
   #menu:is([data-page="monster"], [data-page="sistem"]) .slab { width: auto; translate: none; transform-origin: 50% 100%; }
   #menu[data-page="sistem"] .slab:not(.back) { width: auto; }
+  #menu[data-page="sistem"] .slab { column-gap: 9px; padding-inline: clamp(21px, 3vw, 26px); white-space: nowrap; } /* empat tombol harus muat sebaris */
+  #menu[data-page="sistem"] .slab b { font-size: clamp(19px, 2.900vw, 25px); }
   .guide { width: min(540px, calc(100vw - 220px)); }
+  /* Daftar perintah dan papan monster ikut mengecil, supaya Hossei dan lawannya tidak tertutup */
+  #battle .deck { gap: 6px; }
+  #battle .slab { width: 164px; min-height: clamp(34px, 10.200vh, 40px); padding: 2px 19px 1px 25px; column-gap: 10px; translate: calc(var(--i) * -7px) 0; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  #battle .slab b { font-size: 20px; }
+  #battle .slab span { font-size: 15px; }
+  #battle .slab small { font-size: 13px; }
+  #battle :is([data-view="jurus"], [data-view="barang"]) .slab:not(.back) { width: 198px; min-height: clamp(38px, 11.500vh, 46px); }
+  #battle .slab.back { width: 122px; min-height: clamp(32px, 9.200vh, 38px); font-size: 17px; }
+  #battle .hint { font-size: 14px; }
+  .foe-panel { width: min(270px, 36vw); }
+  .foe-panel h2 { font-size: 26px; }
+  .foe-panel .bar, .foe-panel .track { height: 10px; }
+  .known { margin-top: 6px; font-size: 14px; }
   .detail { padding-block: 12px; }
   .result { gap: 8px; padding-block: 10px; }
   .result.lesson { width: 70vw; }

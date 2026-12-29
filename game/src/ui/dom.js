@@ -21,4 +21,20 @@ export function replay(node, name) {
   node.classList.add(name);
 }
 
+/**
+ * Untuk tombol di layar jelajah: tetap bekerja selagi jempol lain menahan joystick atau baru menggeser kamera.
+ * Di saat seperti itu Chrome tidak membuat `click`, jadi akhir sentuhannya ditangani sendiri.
+ */
+export const tap = (action) => ({
+  onclick: action,
+  ontouchend: (event) => {
+    if (event.cancelable) event.preventDefault(); // supaya `click` tidak menyusul dan mengenai tampilan berikutnya
+    const { clientX, clientY } = event.changedTouches[0];
+    if (event.currentTarget.contains(document.elementFromPoint(clientX, clientY))) action();
+  },
+});
+
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Tutup aplikasinya. Hanya ada di APK (lihat MainActivity); di browser tombol Keluar tidak tampil. */
+export const quit = window.Android && (() => window.Android.exit());

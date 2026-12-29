@@ -1,6 +1,6 @@
 // Layar pembuka: bara merambat dari kiri sejauh game yang sudah dimuat dan menyalakan huruf NYALA satu per satu,
 // lalu jalurnya berubah jadi ajakan untuk menyentuh layar.
-import { el } from "./dom.js";
+import { el, quit } from "./dom.js";
 
 const LEAST = 1.4; // detik tersingkat sampai penuh, supaya di perangkat cepat tidak cuma berkelebat
 const pause = (seconds) => new Promise((next) => { setTimeout(next, seconds * 1000); });
@@ -55,6 +55,7 @@ export class Opening {
         resolve();
       } });
       node.append(button);
+      if (quit) node.append(el("button.quit", { text: "Keluar", onclick: quit }));
       button.focus({ preventScroll: true });
     });
   }

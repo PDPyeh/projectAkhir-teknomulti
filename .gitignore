@@ -1,3 +1,6 @@
 # Kunci tanda tangan APK dan kata sandinya jangan ikut diunggah ke tempat umum
 android/nyala.keystore
 android/nyala.password
+
+# Sisa Python saat membuat ulang suara
+__pycache__/

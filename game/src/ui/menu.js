@@ -1,8 +1,9 @@
 // Menu: Hossei jatuh melayang di atas kota, dan tiap halaman punya sudut kamera sendiri.
 import { sweep, tall } from "../engine/camera.js";
+import { sound } from "../engine/sound.js";
 import { expToNext, healWith, isGasping, statsOf, whyNot } from "../game/rules.js";
 import { Choices } from "./choices.js";
-import { el, replay } from "./dom.js";
+import { el, quit, replay } from "./dom.js";
 import { createVitals } from "./vitals.js";
 
 const GRADES = { weak: "lemah", resist: "tahan", plain: "biasa" };
@@ -11,7 +12,8 @@ const PAGES = {
   barang: ["Barang", "Isi tas. Kopi dan baterai bisa dipakai sekarang."],
   monster: ["Monster", "Terbang ke sarang mereka dan baca kelemahannya."],
   status: ["Status", "Level, tenaga, dan pedang Arang."],
-  sistem: ["Sistem", "Cara main, getaran kamera, dan ulang stage."],
+  sistem: ["Sistem", "Cara main, suara, getaran kamera, dan ulang stage."],
+  ...(quit && { keluar: ["Keluar", "Tutup game."] }),
 };
 const wordHeight = () => Math.min(innerWidth, innerHeight) * 0.24; // judul raksasa di pojok kiri atas
 /** Bidikan tiap halaman untuk Sky.shoot. */
@@ -21,6 +23,7 @@ const VIEWS = {
   barang: { mood: "smile", bare: true, size: [2.3, 2.1], yaw: -62, pitch: -36, roll: 58, fov: 46, from: { size: [1.6, 1.5], yaw: -20, pitch: -58, roll: 20 }, wide: { roll: 180 } },
   status: { mood: "ready", size: [2.9, 2.2], yaw: 95, pitch: 50, roll: 166, fov: 46, from: { size: [1.7, 1.5], yaw: 60, pitch: 32, roll: 138 } },
   sistem: { size: [7, 6], yaw: -112, pitch: 26, roll: -24, fov: 52, from: { size: [2.6, 2.4], yaw: -150, pitch: 44, roll: -60 } },
+  keluar: { mood: "worried", size: [1.35, 1.35], shift: 0.32, yaw: 28, pitch: 52, roll: -20, fov: 40, from: { size: [2.6, 2.6], yaw: 70, pitch: 66, roll: 14 } },
 };
 
 export class Menu {
@@ -111,6 +114,7 @@ export class Menu {
     const { hp, bara } = healWith(this.rules, this.state, command);
     this.vitals.set(this.rules, this.state);
     this.sky.warmth();
+    sound.play("heal");
     page();
     this.choices.hint.textContent = [hp && `HP +${hp}`, bara && `Bara +${bara}`].filter(Boolean).join(", ");
   }
@@ -144,7 +148,7 @@ export class Menu {
     this.#page("status", []);
   }
 
-  sistemPage() {
+  sistemPage(start) {
     const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
     this.detail.replaceChildren(
       el("h3", { text: "Cara main" }),
@@ -152,13 +156,19 @@ export class Menu {
       el("p", { text: "Tebas monster di jalan supaya kamu mulai lebih dulu. Cari kelemahannya: lawan yang jatuh memberimu giliran lagi. Saat ia memberi isyarat, bertahanlah atau jatuhkan duluan." }),
     );
     this.#page("sistem", [
-      { id: "getar", title: "Getaran kamera", side: this.director.steady ? "Mati" : "Nyala", about: "Kamera bergetar saat pukulan kena.", pick: () => { this.director.steady = !this.director.steady; this.sistemPage(); } },
+      { id: "suara", title: "Suara", side: sound.mode, about: "Musik dan efek, efek saja, atau mati.", pick: () => { sound.nextMode(); this.sistemPage("suara"); } },
+      { id: "getar", title: "Getaran", side: this.director.steady ? "Mati" : "Nyala", about: "Kamera bergetar saat pukulan kena.", pick: () => { this.director.steady = !this.director.steady; this.sistemPage("getar"); } },
       { id: "ulang", title: "Ulang stage", about: "Mulai lagi dari awal. Kemajuan di stage ini hilang.", pick: () => this.#confirmRestart() },
-    ], { start: "getar" });
+    ], { start });
   }
 
   #confirmRestart() {
     this.#page("sistem", [{ id: "ya", title: "Ya, ulang", about: "Yakin mengulang dari awal?", pick: () => this.on.restart() }], { back: () => this.sistemPage(), backLabel: "Tidak jadi" });
+  }
+
+  keluarPage() {
+    this.detail.replaceChildren();
+    this.#page("keluar", [{ id: "ya", title: "Ya, keluar", about: "Yakin keluar? Kemajuan di stage ini hilang.", pick: quit }], { backLabel: "Tidak jadi" });
   }
 
   // ---------------------------------------------------------------- monster: kamera terbang turun ke sarangnya

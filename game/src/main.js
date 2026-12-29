@@ -1,7 +1,9 @@
 // Nyala: memuat data di balik layar pembuka, lalu berpindah antara judul, jelajah, pertarungan, menu, dan tamat.
 import { Director, sweep, tall } from "./engine/camera.js";
 import { Clock } from "./engine/clock.js";
+import { flatDistance } from "./engine/math.js";
 import { Renderer } from "./engine/renderer.js";
+import { sound } from "./engine/sound.js";
 import { Battle } from "./game/battle.js";
 import { Effects, flickerOn } from "./game/effects.js";
 import { Explore } from "./game/explore.js";
@@ -10,6 +12,7 @@ import { Sky } from "./game/sky.js";
 import { Tutorial } from "./game/tutorial.js";
 import { BattleUi } from "./ui/battle-ui.js";
 import { Controls } from "./ui/controls.js";
+import { quit } from "./ui/dom.js";
 import { Hud } from "./ui/hud.js";
 import { Menu } from "./ui/menu.js";
 import { Opening } from "./ui/opening.js";
@@ -28,6 +31,7 @@ class Game {
     this.director = new Director();
     this.wipe = new Wipe(renderer);
     this.hero = cast.create(rules.hero.id);
+    this.hero.tread = () => sound.play("step", { volume: this.hero.clip === "Walk" ? 0.6 : 1 });
     this.mode = null; // yang sedang jalan: punya update(detik dunia)
     this.seconds = 0; // lama bermain di stage ini
     const world = { clock: this.clock, effects: this.effects, director: this.director, renderer, wipe: this.wipe };
@@ -62,7 +66,13 @@ class Game {
     if (this.stage) this.renderer.forget(this.stage.scene.chunks.map(({ mesh }) => mesh));
     this.index = index;
     this.stage = await loadStage(STAGES[index]);
-    for (const foe of this.stage.foes) foe.actor = this.cast.create(foe.id);
+    for (const foe of this.stage.foes) {
+      foe.actor = this.cast.create(foe.id);
+      foe.actor.tread = () => { // berat, dan makin pelan kalau jauh dari Hossei
+        const near = 1 - flatDistance(foe.actor.at, this.hero.at) / 14;
+        if (near > 0) sound.play("step", { volume: 2.2 * near, rate: 0.55 });
+      };
+    }
     this.stage.scene.effects = this.effects.list;
     this.renderer.scene = this.stage.scene;
     this.state = state;
@@ -74,7 +84,10 @@ class Game {
         fight: (foe, opening) => this.fight(foe, opening),
         pick: (prop) => this.pick(prop),
         near: (place) => this.near(place),
-        seen: (foe) => this.hud.say(`${foe.actor.cast.name} melihatmu!`),
+        seen: (foe) => {
+          sound.play("seen");
+          this.hud.say(`${foe.actor.cast.name} melihatmu!`);
+        },
         asleep: (foe) => this.hud.say(`${foe.actor.cast.name} masih tidur. Kalahkan yang lain dulu.`),
       },
     });
@@ -100,6 +113,7 @@ class Game {
 
   /** Kota tersingkap dari gelapnya layar pembuka, lalu sentuhan pertama menjatuhkan Hossei ke jalan. */
   async title(opening) {
+    sound.music("kota");
     await this.change(() => {
       this.sky.enter(this.stage);
       this.mode = this.sky;
@@ -110,6 +124,7 @@ class Game {
       }, () => (tall() ? { top: innerWidth * 0.3, bottom: innerHeight * 0.24 } : { right: innerWidth * 0.34, bottom: innerHeight * 0.44 }), 2.2);
     }, { seconds: 0.9 });
     await opening.touch("Touch anywhere to start");
+    sound.play("start");
     const { hero } = this.sky;
     this.sky.portrait(); // matanya terbuka dulu, baru jatuh
     await this.clock.wait(0.3);
@@ -159,11 +174,13 @@ class Game {
     const next = this.index + 1, played = Math.floor(this.seconds);
     let open = true;
     clock.wait(0.8).then(() => { renderer.blurred = open; }); // blurnya sudah penuh
+    sound.muffle(true);
     const choice = await this.screen.ask(STAGES[next] ? {
       kind: "clear", title: "Menyala lagi", lines: [`Stage ${stage.data.number}, ${stage.name}, selesai.`],
       facts: { Waktu: `${Math.floor(played / 60)}:${String(played % 60).padStart(2, "0")}`, Level: state.level, Barang: Object.values(state.items).reduce((sum, amount) => sum + amount, 0) },
       actions: { next: "Lanjut" },
-    } : { kind: "clear", title: "Terima kasih telah bermain", lines: ["Nantikan update berikutnya"], actions: { again: "Main lagi" } });
+    } : { kind: "clear", title: "Terima kasih telah bermain", lines: ["Nantikan update berikutnya"], actions: { again: "Main lagi", ...(quit && { quit: "Keluar" }) } });
+    if (choice === "quit") return quit();
     open = renderer.blurred = false;
     this.leaving = false;
     restore(rules, state, { hp: Infinity, bara: Infinity });
@@ -188,6 +205,8 @@ class Game {
 
   /** Kembali berkeliling dari `spot`; dengan `seconds` kamera meluncur ke belakang Hossei, tanpa itu langsung pindah. */
   roam(spot, seconds = 0) {
+    sound.muffle(false);
+    sound.music("kota");
     this.explore.enter(spot);
     this.mode = {
       update: (dt) => {
@@ -243,6 +262,7 @@ class Game {
     const { items } = this.state;
     items[prop.item] = (items[prop.item] ?? 0) + 1;
     this.effects.warmth([prop.at[0], 0, prop.at[2]]);
+    sound.play("pickup");
     this.hud.say(`Dapat ${this.rules.items[prop.item].name}${this.tutorial.once("barang") ? ". Pakai lewat Menu atau saat bertarung." : ""}`);
   }
 
@@ -273,6 +293,7 @@ class Game {
     await hero.play("Use", 0.3).impact;
     restore(rules, state, { hp: Infinity, bara: Infinity });
     effects.warmth(hero.at);
+    sound.play("coffee", { hush: 1.6 });
     this.hud.refresh(rules, state);
     this.hud.say("Kopi hangat. HP dan Bara penuh lagi.");
     hero.mood = "smile";
@@ -291,6 +312,8 @@ class Game {
     // Tabrakan: dunia berhenti sekejap, kamera menyambar ke tengah keduanya
     const middle = hero.at.map((value, i) => (value + foe.actor.at[i]) / 2 + [0, 1.1, 0][i]);
     effects.sparks(middle, "bara", [0, 1, 0], 1.6);
+    sound.play("clash");
+    sound.music(null, { fade: 0.15 });
     const behind = opening === "ambushed", front = hero.facing * 180 / Math.PI;
     if (hero.clip !== "Slash") hero.play("Idle", 0.2); // langkahnya terhenti dan ia bersiaga
     (behind ? hero : foe.actor).flash = behind ? 0.6 : 1;
@@ -317,6 +340,7 @@ class Game {
       battle = new Battle({ rules, state: this.state, stage, hero, foe, opening, world, lesson: this.tutorial.once("tarung") });
       this.mode = { update: (dt) => { this.seconds += dt; battle.update(dt); } };
       battle.setup();
+      sound.music(rules.foes[foe.id].boss ? "bos" : "tarung");
     });
     const result = await battle.run();
     if (result === "lose") return this.lost(foe, here, saved);
@@ -371,6 +395,7 @@ class Game {
     });
     await clock.wait(0.55);
     flickerOn(clock, (value) => { gate.glow[index] = value; });
+    sound.play("flicker");
     await clock.wait(0.5);
     effects.light([x + lamp.at[0], gate.at[1] + lamp.at[1], z + lamp.at[2]], "tiang", { power: 4, reach: 7, size: 2, life: 0.8 });
     hud.refresh(this.rules, this.state);
@@ -382,6 +407,7 @@ class Game {
     // Pembatas bergeser ke samping, lalu kamera menyelinap lewat
     director.go({ at: [x, 1.5, z - 3], size: tall() ? [4.2, 5] : [8, 4], yaw: 0, pitch: 4, roll: 0, fov: 50 }, 1.5, sweep);
     const from = stage.barrier.map((prop) => prop.at[0]);
+    sound.play("gate");
     await clock.tween(1.1, (t) => { stage.barrier.forEach((prop, i) => { prop.at[0] = from[i] + (i ? 2.1 : -2.1) * sweep(t); }); });
     stage.unlock();
     await clock.wait(0.7);
@@ -398,7 +424,9 @@ class Game {
       director.go(front(24, 0.75), 2);
     });
     foe.asleep = false;
+    sound.music(null);
     await clock.wait(0.45);
+    sound.play("wake");
     await flickerOn(clock, (value) => { actor.lit = value; });
     actor.play("Red", 0.45);
     director.go(front(-14, 1.35, { roll: 5, pitch: -9 }), 0.55);
@@ -417,6 +445,8 @@ class Game {
     this.controls.enable(false);
     const button = this.hud.node.querySelector(".open").getBoundingClientRect();
     const shape = { x: button.left + button.width / 2, y: button.top + button.height / 2 };
+    sound.play("confirm");
+    sound.muffle(true);
     this.change(() => {
       this.hud.show(false);
       this.mode = this.menu;
@@ -436,7 +466,8 @@ const opening = new Opening();
 /** Bobot tiap bagian muatan mengikuti lamanya di HP: model seperempat, kota seperempat, dan kirim ke GPU separuhnya. */
 async function start() {
   const renderer = new Renderer(document.querySelector("#stage"), "Kota malam hari, dilihat dari belakang Hossei.");
-  const [cast, rules] = await Promise.all([loadCast((part) => opening.set(part / 4)), loadJson("data/rules.json"), document.fonts.load("20px Marka"), renderer.ready]);
+  const [cast, rules] = await Promise.all([loadCast((part) => opening.set(part / 4)), loadJson("data/rules.json"), document.fonts.load("20px Marka"), renderer.ready,
+    sound.load().catch((error) => console.error("Suara tidak bisa dimuat.", error))]);
   renderer.sketch.noLoop(); // adegannya baru digambar kalau semuanya sudah siap
   const game = window.nyala = new Game({ cast, rules, renderer }); // untuk dicoba dari konsol
   await game.load(0);

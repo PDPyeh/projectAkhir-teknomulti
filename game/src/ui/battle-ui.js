@@ -1,5 +1,6 @@
 // Tampilan pertarungan: perintah, papan monster, isyarat, angka kerusakan, pita, hasil, dan cara bertarung.
 import { tall } from "../engine/camera.js";
+import { sound } from "../engine/sound.js";
 import { statsOf, whyNot } from "../game/rules.js";
 import { Choices } from "./choices.js";
 import { el, replay } from "./dom.js";
@@ -136,7 +137,11 @@ export class BattleUi {
   #panel(kind, children, button) {
     return new Promise((resolve) => {
       this.result.className = `result ${kind}`;
-      this.result.replaceChildren(...children.filter(Boolean), el("button.go", { text: button, onclick: () => { this.result.hidden = true; resolve(); } }));
+      this.result.replaceChildren(...children.filter(Boolean), el("button.go", { text: button, onclick: () => {
+        sound.play("confirm");
+        this.result.hidden = true;
+        resolve();
+      } }));
       this.result.hidden = false;
       this.result.querySelector("button").focus({ preventScroll: true });
     });
@@ -171,6 +176,6 @@ export class BattleUi {
 
   /** Bagian layar yang tertutup papan dan daftar perintah, untuk Director.frame. */
   insets() {
-    return tall() ? { top: 140, bottom: Math.min(300, innerHeight * 0.42) } : { top: Math.min(110, innerHeight * 0.27), right: Math.min(230, innerWidth * 0.26), bottom: 12 };
+    return tall() ? { top: 140, bottom: Math.min(300, innerHeight * 0.42) } : { top: Math.min(110, innerHeight * 0.27), right: Math.min(200, innerWidth * 0.2), bottom: 12 };
   }
 }

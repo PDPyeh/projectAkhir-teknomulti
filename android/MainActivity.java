@@ -2,9 +2,11 @@ package com.pradipayogananda.nyala;
 
 import android.app.Activity;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -25,6 +27,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onCreate(Bundle state) {
     super.onCreate(state);
+    setVolumeControlStream(AudioManager.STREAM_MUSIC); // tombol volume HP selalu mengatur suara game
     web = new WebView(this);
     web.setBackgroundColor(getColor(R.color.malam));
     web.setKeepScreenOn(true);
@@ -32,7 +35,9 @@ public class MainActivity extends Activity {
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
     settings.setTextZoom(100); // tata letaknya sudah pas; ukuran huruf HP yang besar akan merusaknya
+    settings.setMediaPlaybackRequiresUserGesture(false); // musik judul terdengar tanpa menunggu sentuhan
     web.setWebViewClient(new Files());
+    web.addJavascriptInterface(new Bridge(), "Android");
     if (Build.VERSION.SDK_INT >= 29) {
       // Jempol yang bergeser dari tepi layar menggerakkan Hossei, bukan memicu gestur Kembali
       web.addOnLayoutChangeListener((view, left, top, right, bottom, a, b, c, d) ->
@@ -42,6 +47,14 @@ public class MainActivity extends Activity {
     setContentView(web);
     fillScreen();
     web.loadUrl("https://" + HOST + "/index.html");
+  }
+
+  /** Yang bisa dipanggil game lewat window.Android. */
+  private class Bridge {
+    @JavascriptInterface
+    public void exit() {
+      runOnUiThread(MainActivity.this::finishAndRemoveTask);
+    }
   }
 
   private class Files extends WebViewClient {

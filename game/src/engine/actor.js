@@ -33,6 +33,7 @@ export class Actor {
     this.coming = null;
     this.watch = null;     // fungsi yang memberi titik dunia [x, y, z] yang sedang dilihat
     this.rest = "Idle";    // klip yang diputar sesudah klip lain selesai
+    this.tread = () => {}; // dipanggil tiap kali kakinya menapak, menurut `steps` di data klipnya
     this.step = 0;
     this.put([0, 0, 0], 0);
     this.play(this.rest, 0);
@@ -135,8 +136,10 @@ export class Actor {
   /** walked = jarak yang ditempuh badannya di frame ini; klip yang punya `speed` melangkah persis sejauh itu. */
   #advance(dt, walked) {
     const { duration } = this.model.clips[this.clip];
-    const { loop, hold, speed, loopFrom = duration, impact = duration } = this.cast.clips[this.clip];
+    const { loop, hold, speed, steps = [], loopFrom = duration, impact = duration } = this.cast.clips[this.clip];
+    const before = this.progress;
     this.time += speed && walked ? Math.max(walked / speed, dt * SLOWEST) : dt * this.rate;
+    for (const at of steps) if (Math.floor(this.progress - at) > Math.floor(before - at)) this.tread();
     this.sinceSwitch += dt;
     if (this.time >= impact) this.strike();
     if (hold && this.time >= loopFrom) this.finish();

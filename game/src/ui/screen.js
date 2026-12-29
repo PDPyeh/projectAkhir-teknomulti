@@ -1,4 +1,5 @@
 // Layar penuh: kalah dan tamat.
+import { sound } from "../engine/sound.js";
 import { el } from "./dom.js";
 
 export class Screen {
@@ -16,6 +17,7 @@ export class Screen {
     return new Promise((resolve) => {
       const pick = (id, button) => {
         button.classList.add("picked");
+        sound.play("confirm");
         this.node.classList.add("done");
         resolve(id);
       };
